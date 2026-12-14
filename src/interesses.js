@@ -1,5 +1,5 @@
 // Interesse na turma presencial de fevereiro, em outras aulas (voz, som, projeção) e nas turmas online de 2027.
-// O formulário fica na página principal (#outras-aulas) e grava por POST /api/interesse.
+// O formulário "Avise-me" fica em /aulas#avise e grava por POST /api/interesse.
 // A coordenação vê em /admin/interesses, filtra por área e chama no WhatsApp.
 import { ehProducao, esc, json, quando, dataBR, wa, foneBR, PRIMEIRO, nomeBonito } from './comum.js';
 import { pagina } from './admin-alunos.js';
@@ -98,7 +98,7 @@ export function paginaInteresses(lista, { url, agora = new Date() } = {}) {
   return pagina('Interesses', 'interesses', `<header><div><h1>Interesses</h1><p>Quem quer a turma presencial de fevereiro, aulas de voz, som ou projeção, ou a turma online de 2027. Vem do formulário da página Outras aulas.</p></div></header>
 ${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}
 <div class="chips">${chip('', 'todos', lista.length)}${AREAS.map((a) => chip(a, NOMES_AREA[a], conta(a))).join('')}</div>
-<div class="lista">${mostrar.map((i) => cartao(i, agora)).join('') || '<p class="vazio">Ninguém deixou interesse ainda. O formulário fica na página <a href="/outras-aulas">Outras aulas</a> do site.</p>'}</div>`,
+<div class="lista">${mostrar.map((i) => cartao(i, agora)).join('') || '<p class="vazio">Ninguém deixou interesse ainda. O formulário fica na página <a href="/aulas#avise">Aulas</a> do site.</p>'}</div>`,
   `<style>.interesse { display: grid; gap: var(--space-xs); } .interesse__areas { display: flex; flex-wrap: wrap; gap: var(--space-2xs); } .interesse--feito { opacity: .75; }</style>
 <script>document.querySelectorAll('form[data-pergunta]').forEach((f) => f.addEventListener('submit', (e) => { if (!confirm(f.dataset.pergunta)) e.preventDefault(); }));</script>`);
 }

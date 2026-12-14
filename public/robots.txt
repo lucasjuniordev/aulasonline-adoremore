@@ -1,4 +1,4 @@
-# Aulas de música da Igreja Metodista em Ceilândia Norte
+# Aulas Online, da AdoreMore
 # A área do aluno, o painel e a API ficam fora do Google pelo cabeçalho X-Robots-Tag (não ficam listados aqui).
 User-agent: *
 Allow: /

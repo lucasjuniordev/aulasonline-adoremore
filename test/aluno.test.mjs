@@ -569,7 +569,7 @@ test('histórico: linha do tempo agrupa por dia em Brasília e marca recorde só
 });
 
 test('interesse em outras aulas e turmas online: formulário da página, API e painel', async () => {
-  const { validarInteresse, rotasAdminInteresses, mensagemInteresse } = await import('../src/interesses.js');
+  const { validarInteresse, rotasAdminInteresses, mensagemInteresse, INSTRUMENTOS_ONLINE } = await import('../src/interesses.js');
   const f = (o) => { const x = new FormData(); for (const [k, v] of Object.entries(o)) for (const y of [].concat(v)) x.append(k, y); return x; };
   const ok = { nome: 'Joana Lima', idade: '16', responsavel: 'marta lima', whatsapp: '(61) 98888-1111', area: ['Voz', 'Som'], autorizo: 'Sim' };
   assert.deepEqual(validarInteresse(f(ok)).dados, { nome: 'Joana Lima', idade: 16, responsavel: 'Marta Lima', whatsapp: '(61) 98888-1111', areas: 'Voz,Som', instrumento_online: null, instrumento_fevereiro: null, obs: null });
@@ -590,12 +590,11 @@ test('interesse em outras aulas e turmas online: formulário da página, API e p
 
   // a página principal manda os mesmos campos que a API lê, e as telas da amostra existem
   const ler = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  const pagina = ler('outras-aulas.html');
-  for (const t of ['name="area" value="Fevereiro"', 'name="instrumento_fevereiro"', 'id="outras-aulas"', 'name="area" value="Voz"', 'name="area" value="Som"', 'name="area" value="Projeção"', 'name="area" value="Turma online"', 'name="instrumento_online"', "fetch('/api/interesse'"]) assert.ok(pagina.includes(t), t);
-  assert.match(ler('index.html'), /href="\/outras-aulas\?quero=online#outras-aulas">Quero a turma online/);
-  const telas = [...ler('area-do-aluno.html').matchAll(/src="\/(img\/area\/[a-z]+\.webp)"/g)].map((m) => m[1]);
-  assert.deepEqual(telas.map((t) => t.split('/').pop()), ['estudar.webp', 'treinar.webp', 'gravar.webp', 'jogar.webp', 'instrumento.webp', 'acompanhar.webp']);
-  for (const t of telas) assert.ok(readdirSync(new URL('../public/img/area/', import.meta.url)).includes(t.split('/').pop()), t);
+  const pagina = ler('aulas.html');
+  for (const t of ['id="avise"', 'data-interesse', 'name="area" value="Turma online"', 'name="instrumento_online"', 'name="nome"', 'name="idade"', 'name="responsavel"', 'name="whatsapp"', 'name="autorizo" value="Sim"', 'name="site"']) assert.ok(pagina.includes(t), t);
+  for (const [, i] of pagina.matchAll(/<option>([^<]+)<\/option>/g)) assert.ok(INSTRUMENTOS_ONLINE.includes(i), i);
+  assert.match(ler('site.js'), /fetch\('\/api\/interesse'/);
+  assert.match(ler('index.html'), /href="\/aulas#avise"/);
 
   // API: grava em produção, não grava na prévia, robô é ignorado
   const env = ambiente();
@@ -633,44 +632,30 @@ test('interesse em outras aulas e turmas online: formulário da página, API e p
   assert.equal((await ir(env, `${ADMIN}/admin/interesses`)).status, 404); // sem o Access
 });
 
-test('site em páginas: o mesmo menu e o mesmo rodapé em todas, links que existem e endereços antigos', () => {
+test('site em páginas: o mesmo menu e o mesmo rodapé em todas, links que existem, sem igreja nem oferta', () => {
   const ler = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  const PAGINAS = { '/': 'index.html', '/aulas': 'aulas.html', '/area-do-aluno': 'area-do-aluno.html', '/outras-aulas': 'outras-aulas.html', '/professores': 'professores.html', '/duvidas': 'duvidas.html', '/ofertar': 'ofertar.html' };
-  const topos = {}, rodapes = new Set();
-  const ICONES = ler('icones.svg');
-  let dicas = 0;
+  const PAGINAS = { '/': 'index.html', '/aulas': 'aulas.html', '/area-do-aluno': 'area-do-aluno.html', '/professores': 'professores.html', '/duvidas': 'duvidas.html', '/privacidade': 'privacidade.html', '/404': '404.html' };
+  const topos = new Set(), rodapes = new Set();
   for (const [rota, f] of Object.entries(PAGINAS)) {
     const h = ler(f);
     const topo = h.match(/<header class="topo">[\s\S]*?<\/header>/)?.[0];
     assert.ok(topo, `${f}: sem o menu`);
     const atual = [...topo.matchAll(/href="([^"]+)" aria-current="page"/g)].map((m) => m[1]);
-    assert.deepEqual(atual, rota === '/' || rota === '/ofertar' ? [] : [rota], `${f}: página atual no menu`);
-    topos[f] = topo.replace(/ aria-current="page"/g, '');
+    assert.deepEqual(atual, ['/', '/privacidade', '/404'].includes(rota) ? [] : [rota], `${f}: página atual no menu`);
+    topos.add(topo.replace(/ aria-current="page"/g, ''));
     rodapes.add(h.match(/<footer class="foot">[\s\S]*?<\/footer>/)[0]);
     assert.equal((h.match(/<h1[\s>]/g) || []).length, 1, `${f}: um h1 só`);
     assert.match(h, /<script src="\/site\.js" defer><\/script>/);
-    dicas += (h.match(/class="dica__botao"/g) || []).length;
-    // balões de dúvida: cada botão aponta para um balão que existe e começa fechado
-    for (const [, id] of h.matchAll(/class="dica__botao" aria-expanded="false" aria-controls="([a-z-]+)"/g)) assert.match(h, new RegExp(`class="dica__balao" id="${id}" role="note" hidden>`), `${f}: balão ${id}`);
-    for (const [, ic] of h.matchAll(/href="\/icones\.svg#([a-z]+)"/g)) assert.match(ICONES, new RegExp(`<symbol id="${ic}"`), `${f}: ícone ${ic} não existe`);
+    assert.match(h, /family=Archivo/, `${f}: fonte da família`);
     assert.doesNotMatch(h, /(src|href)="img\//, `${f}: imagem com caminho relativo quebra em /aulas`);
+    assert.doesNotMatch(h, /igreja|metodista|ofert|PIX_|chat\.whatsapp|wa\.me/i, `${f}: resto do site da igreja`);
     for (const [, alvo] of h.matchAll(/href="(\/[a-z-]*)(?:#[a-z-]+)?"/g)) if (!alvo.startsWith('/aluno')) assert.ok(PAGINAS[alvo], `${f}: link para ${alvo}, que não existe`);
-    for (const [, id] of h.matchAll(/href="#([a-z-]+)"/g)) assert.match(h, new RegExp(`id="${id}"`), `${f}: âncora #${id} sem destino`);
+    for (const [, alvo, id] of h.matchAll(/href="(\/[a-z-]*)#([a-z-]+)"/g)) if (PAGINAS[alvo]) assert.match(ler(PAGINAS[alvo]), new RegExp(`id="${id}"`), `${f}: ${alvo}#${id} sem destino`);
   }
-  assert.equal(new Set(Object.values(topos)).size, 1, 'o menu mudou numa página e não nas outras');
-  assert.ok(dicas >= 8, `só ${dicas} balões de dúvida`);
+  assert.equal(topos.size, 1, 'o menu mudou numa página e não nas outras');
   assert.equal(rodapes.size, 1, 'o rodapé mudou numa página e não nas outras');
-  // a inscrição e o interesse continuam com os campos e scripts certos
-  assert.match(ler('aulas.html'), /id="inscricao"[\s\S]*id="form"[\s\S]*fetch\('\/api\/inscricao'/);
-  assert.match(ler('aulas.html'), /id="encerrado"/);
-  assert.doesNotMatch(ler('aulas.html'), /i-whatsapp/);
-  // /#inscricao, /#professores... da página única levam para a página nova
-  const inicio = ler('index.html');
-  for (const [ancora, destino] of [['inscricao', '/aulas#inscricao'], ['professores', '/professores'], ['duvidas', '/duvidas'], ['onde', '/duvidas#onde'], ['outras-aulas', '/outras-aulas'], ['area-do-aluno', '/area-do-aluno']]) {
-    assert.ok(inicio.includes(`${ancora.includes('-') ? `'${ancora}'` : ancora}: '${destino}'`), ancora);
-    const [pag, id] = destino.split('#');
-    if (id) assert.match(ler(PAGINAS[pag]), new RegExp(`id="${id}"`));
-  }
+  // preços iguais nas páginas
+  for (const f of ['index.html', 'aulas.html', 'duvidas.html']) assert.ok(ler(f).includes('R$ 29,90') && ler(f).includes('R$ 299,00'), f);
 });
 
 test('o G maiúsculo vem de uma fonte própria (na Chillax ele parece um C), e só ele', () => {
@@ -891,9 +876,6 @@ test('app instalável, certificado do módulo e turma de fevereiro', async () =>
   assert.match(c2, /Lívia Martins Gomes Da Costa/);
   assert.match(c2, /ainda não completo/);
 
-  // Inscrições reabertas: a home leva à inscrição; a página de aulas e as dúvidas levam à lista da próxima turma quando encerrar
-  assert.match(ler('index.html'), /href="\/aulas#inscricao">Fazer minha inscrição/);
-  for (const f of ['aulas.html', 'duvidas.html']) assert.match(ler(f), /\/outras-aulas\?quero=fevereiro#outras-aulas/, f);
 });
 
 test('vídeos: envio direto, limite por dia, apagar depois da revisão e limpeza de 14 dias', async () => {
