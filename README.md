@@ -1,6 +1,8 @@
-# Aulas Online — AdoreMore
+# classmore — aulas online da AdoreMore
 
-Aulas online de violão, guitarra, baixo, bateria e teclado, com professor. É um produto da AdoreMore. Tem as aulas e o material; os jogos e as ferramentas ficam nos apps …More.
+Aulas online de violão, guitarra, baixo, bateria e teclado, com professor. A classmore é um produto da AdoreMore. Tem as aulas e o material; os jogos e as ferramentas ficam nos apps …More.
+
+**Vai codar aqui? Leia primeiro o [`CLAUDE.md`](CLAUDE.md):** o fluxo de branch e PR, a segurança e o visual.
 
 - **Site:** https://aulasonline.adoremore.com.br, com Início, Aulas (planos e Avise-me), Área do aluno, Professores, Dúvidas e Privacidade.
 - **Área do aluno:** https://aulasonline.adoremore.com.br/aluno
@@ -11,7 +13,7 @@ Banco D1 `aulasonline-alunos` e gravações no R2 `aulasonline-gravacoes`.
 
 **Falta para o /admin abrir:** criar no Cloudflare Access um app para `aulasonline.adoremore.com.br/admin*` e pôr o AUD dele em `ACCESS_AUD` no `wrangler.jsonc`. Enquanto estiver vazio, o /admin dá 404 para todos.
 
-**Ainda não tem:** o cadastro e a assinatura pelo Mercado Pago (R$ 29,99 por mês ou R$ 251,88 por ano). Até lá, o formulário Avise-me grava o contato em `/api/interesse`, e a coordenação cria o acesso de alunos convidados em `/admin/alunos`.
+**Assinatura:** cadastro em `/assinar` e pagamento pelo Mercado Pago (R$ 29,99 por mês ou R$ 251,88 por ano), em `src/pagamento.js`, ainda com credencial de teste. O formulário Avise-me grava o contato em `/api/interesse`, e a coordenação também cria o acesso de alunos convidados em `/admin/alunos`.
 
 ## Testes
 
@@ -61,7 +63,7 @@ Na aba **Eu**, o botão **Ativar avisos** inscreve o aparelho. O Worker avisa qu
 
 Em `/admin/professores`, a coordenação cadastra o professor com nome, e-mail, telefone e instrumentos. Ele entra em **/prof** com o e-mail e, no primeiro acesso, cria uma senha própria. Vê só os alunos marcados para ele: a turma, o treino, a lição de casa e o conteúdo em modo revisão.
 
-## Publicar
+## Publicar (só a coordenação)
 
 ```powershell
 npx wrangler deploy
