@@ -2,14 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { validar, csv, wa, foneBR, pagamento, isentoAdmin, whatsappAdmin, confirmacao, validarOferta, ofertasHTML, ofertaAdmin, dataBR, quando, painel } from '../src/index.js';
+import worker, { validar, csv, wa, foneBR, pagamento, isentoAdmin, whatsappAdmin, confirmacao, dataBR, quando, painel } from '../src/index.js';
 
 test('domínios antigos redirecionam tudo, menos /admin e /api; /admin sem login vai ao endereço com Access', async () => {
   const env = { ASSETS: { fetch: async () => new Response('site') } };
   const ir = (u, init) => worker.fetch(new Request(u, init), env);
-  let r = await ir('https://musica.lucasjrdev.com/ofertar?x=1');
+  let r = await ir('https://musica.lucasjrdev.com/aulas?x=1');
   assert.equal(r.status, 301);
-  assert.equal(r.headers.get('location'), 'https://aulasonline.adoremore.com.br/ofertar?x=1');
+  assert.equal(r.headers.get('location'), 'https://aulasonline.adoremore.com.br/aulas?x=1');
   r = await ir('https://aulasdemusica.lucasjrdev.com/');
   assert.equal(r.headers.get('location'), 'https://aulasonline.adoremore.com.br/');
   assert.equal(await (await ir('https://aulasonline.adoremore.com.br/')).text(), 'site');
@@ -21,7 +21,7 @@ test('domínios antigos redirecionam tudo, menos /admin e /api; /admin sem login
   }
   assert.equal((await ir('https://aulasonline.adoremore.com.br/admin')).status, 404); // sem JWT do Access
   assert.equal((await ir('https://musica.lucasjrdev.com/admin/excluir', { method: 'POST' })).status, 404); // envio de aba antiga: não redireciona, e sem Access não passa
-  assert.equal((await ir('https://musica.lucasjrdev.com/api/oferta')).status, 405); // a /api continua respondendo nos antigos
+  assert.equal((await ir('https://musica.lucasjrdev.com/api/interesse')).status, 405); // a /api continua respondendo nos antigos
   assert.equal((await ir('https://previa.example.workers.dev/admin')).status, 404); // prévia não redireciona para produção
 });
 
@@ -164,46 +164,6 @@ test('confirmação de pagamento: meses pagos, aula e instrumento', () => {
   assert.ok(html.includes('https://wa.me/5561999990000?text=Ol%C3%A1%2C%20Heitor!%0AConfirmamos'));
 });
 
-const oferta = (o = {}) => { const f = new FormData(); for (const [k, v] of Object.entries({ nome: 'Carlos', whatsapp: '(61) 98888-0000', valor: '150', destino: 'Fundo de bolsas', ...o })) f.set(k, v); return f; };
-
-test('oferta de bolsa: valores, destino e aluno', () => {
-  assert.equal(validarOferta(oferta()).dados.valor, 150);
-  assert.equal(validarOferta(oferta({ valor: 'outro', valor_outro: '80' })).dados.valor, 80);
-  assert.ok(validarOferta(oferta({ valor: 'outro', valor_outro: '5' })).erro);
-  assert.ok(validarOferta(oferta({ valor: '' })).erro);
-  assert.ok(validarOferta(oferta({ destino: 'Aluno específico' })).erro);
-  assert.equal(validarOferta(oferta({ destino: 'Aluno específico', aluno: 'Heitor' })).dados.aluno, 'Heitor');
-  assert.equal(validarOferta(oferta({ aluno: 'Heitor' })).dados.aluno, '');
-  assert.ok(validarOferta(oferta({ whatsapp: '9999' })).erro);
-  assert.equal(validarOferta(oferta({ anonimo: 'Sim' })).dados.anonimo, 'Sim');
-});
-
-test('painel soma ofertas e mostra pedidos de bolsa', () => {
-  const html = ofertasHTML([
-    { id: 1, criado_em: '2026-11-22 01:00:00', nome: 'Carlos <x>', whatsapp: '61988880000', valor: 150, destino: 'Fundo de bolsas', recebida_em: '2026-11-22 02:00:00' },
-    { id: 2, criado_em: '2026-11-22 01:00:00', nome: 'Ana', whatsapp: '61977770000', valor: 50, destino: 'Aluno específico', aluno: 'Heitor', anonimo: 'Sim' },
-  ], [{ pagamento: 'Lista de bolsa' }, { pagamento: 'Sim, me comprometo' }]);
-  assert.ok(html.includes('R$ 200') && html.includes('R$ 150'));
-  assert.ok(html.includes('1<small> (R$ 150)</small>'));
-  assert.ok(html.includes('aluno <b>Heitor</b>') && html.includes('anônimo para o aluno'));
-  assert.ok(!html.includes('Carlos <x>'));
-  assert.ok(html.includes('a%20bolsa%20de%20Heitor'));
-});
-
-test('ações da oferta no painel exigem origem do próprio painel', async () => {
-  const calls = [];
-  const env = { DB: { prepare: (q) => ({ bind: (...a) => { calls.push([q, a]); return { first: async () => ({ nome: 'Ana' }) }; } }) } };
-  const origin = 'https://aulasonline.adoremore.com.br';
-  const pedido = (acao, origem = origin) => { const f = new FormData(); f.set('id', '2'); f.set('acao', acao); return new Request(origin + '/admin/oferta', { method: 'POST', body: f, headers: { origin: origem } }); };
-  let r = await ofertaAdmin(pedido('recebida'), env, new URL(origin + '/admin/oferta'));
-  assert.equal(r.status, 303);
-  assert.match(calls[0][0], /SET recebida_em = datetime/);
-  r = await ofertaAdmin(pedido('excluir'), env, new URL(origin + '/admin/oferta'));
-  assert.match(calls[1][0], /DELETE FROM ofertas/);
-  r = await ofertaAdmin(pedido('excluir', 'https://x.com'), env, new URL(origin + '/admin/oferta'));
-  assert.equal(r.status, 403);
-  assert.equal(calls.length, 2);
-});
 
 test('menor: a mensagem fala com quem é dono do WhatsApp', () => {
   const aline = { nome: 'Aline Souza', idade: 15, responsavel: 'Odete Souza', tem_instrumento: 'Sim' };
@@ -265,7 +225,7 @@ test('página que não existe: a 404 do site com status 404; endereço com maiú
   const nada = await worker.fetch(new Request('https://aulasonline.adoremore.com.br/pagina-x', { headers: html }), env);
   assert.equal(nada.status, 404);
   const t = await nada.text();
-  assert.match(t, /Essa página não existe/);
+  assert.match(t, /Página não encontrada\./);
   assert.match(t, /href="\/aulas"/);
   assert.equal(nada.headers.get('x-robots-tag'), 'noindex');
   const maiuscula = await worker.fetch(new Request('https://aulasonline.adoremore.com.br/Aulas', { headers: html }), env);

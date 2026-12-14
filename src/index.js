@@ -13,7 +13,7 @@ import { CRON_LEMBRETES, lembretesDaSemana, licoesDeHoje, destaquesDoDomingo } f
 import { salvarInteresse, rotasAdminInteresses } from './interesses.js';
 export { dataBR, quando, wa, foneBR, destinatario };
 // Turma de 2026: as inscrições reabriram em 30/11 e vão até sexta, 11/12, às 18h (Brasília), ou até completar 40 alunos.
-// Depois disso, quem chegar entra na lista da próxima turma (/outras-aulas).
+// Depois disso, a assinatura online (PR 3) substitui a inscrição.
 export const PRAZO = new Date('2026-12-11T18:00:00-03:00');
 export const VAGAS = 40;
 // Convite do grupo da turma no WhatsApp (o grupo pede aprovação para entrar). Só aparece para quem acabou de se inscrever.
@@ -68,22 +68,6 @@ export function validar(form) {
   for (const [k, ok] of Object.entries(OPCOES)) if (!ok.includes(d[k])) return { erro: 'Responda todas as perguntas.' };
   if (d.autorizo !== 'Sim') return { erro: 'É preciso autorizar o uso dos dados.' };
   return { dados: { ...d, idade } };
-}
-
-// Oferta de bolsa: alguém paga a mensalidade de um aluno, para o fundo de bolsas ou para um aluno específico.
-export const DESTINOS = ['Fundo de bolsas', 'Aluno específico'];
-export function validarOferta(form) {
-  const t = (k, max = 200) => String(form.get(k) ?? '').trim().slice(0, max);
-  const d = { nome: t('nome'), whatsapp: t('whatsapp'), destino: t('destino'), aluno: t('aluno'), anonimo: t('anonimo') === 'Sim' ? 'Sim' : '', mensagem: t('mensagem', 1000) };
-  if (!d.nome) return { erro: 'Informe seu nome.' };
-  const fone = d.whatsapp.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
-  if (fone.length < 10 || fone.length > 11) return { erro: 'Informe o WhatsApp com DDD, como (61) 99999-0000.' };
-  const valor = t('valor') === 'outro' ? Number(t('valor_outro').replace(/\D/g, '')) : Number(t('valor'));
-  if (!Number.isInteger(valor) || valor < 10 || valor > 100000) return { erro: 'Informe o valor da oferta (a partir de R$ 10).' };
-  if (!DESTINOS.includes(d.destino)) return { erro: 'Escolha para quem é a oferta.' };
-  if (d.destino === 'Aluno específico' && !d.aluno) return { erro: 'Diga o nome do aluno.' };
-  if (d.destino !== 'Aluno específico') d.aluno = '';
-  return { dados: { ...d, valor } };
 }
 
 // CSV para Excel/Planilhas: separador ";", BOM, e texto que começa com = + - @ vira texto puro.
@@ -145,19 +129,6 @@ async function inscrever(req, env) {
   return json({ ok: true, grupo: GRUPO_WHATSAPP || null, login });
 }
 
-async function ofertar(req, env) {
-  if (Number(req.headers.get('content-length') || 0) > 10000) return json({ ok: false, erro: 'Formulário grande demais.' }, 413);
-  const form = await req.formData();
-  if (form.get('site')) return json({ ok: true });
-  const { erro, dados } = validarOferta(form);
-  if (erro) return json({ ok: false, erro }, 400);
-  if (!PRODUCAO.includes(new URL(req.url).hostname)) return json({ ok: true, previa: true });
-  const cols = ['nome', 'whatsapp', 'valor', 'destino', 'aluno', 'anonimo', 'mensagem'];
-  await env.DB.prepare(`INSERT INTO ofertas (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
-    .bind(...cols.map((c) => (dados[c] === '' ? null : dados[c]))).run();
-  return json({ ok: true });
-}
-
 const ola = (d) => (d.nome ? `Olá, ${d.nome}!` : 'Olá!');
 
 // Mensagem pronta para a coordenação abrir a conversa.
@@ -196,40 +167,7 @@ export function confirmacao(l, n) {
   ].join('\n');
 }
 
-// Seção de ofertas de bolsa no painel.
-export function ofertasHTML(ofertas, linhas, agora = new Date()) {
-  const real = (v) => `R$ ${Number(v || 0).toLocaleString('pt-BR')}`;
-  const ofertado = ofertas.reduce((t, o) => t + o.valor, 0);
-  const recebido = ofertas.filter((o) => o.recebida_em).reduce((t, o) => t + o.valor, 0);
-  const pedidos = linhas.filter((l) => l.pagamento === 'Lista de bolsa').length;
-  const agradece = (o) => `Olá, ${PRIMEIRO(o.nome)}! Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. Muito obrigado pela oferta de ${real(o.valor)} para ${o.destino === 'Aluno específico' ? `a bolsa de ${o.aluno}` : 'o fundo de bolsas'}! Deus abençoe.`;
-  const cards = ofertas.map((o) => `<article class="insc oferta">
-  <div class="insc__topo">
-    <div><h2>${esc(o.nome)}</h2><p class="meta"><time title="${esc(dataBR(o.criado_em))}">${esc(quando(o.criado_em, agora))}</time>${o.anonimo ? ' <span class="tag tag--menor">anônimo para o aluno</span>' : ''}</p></div>
-    <span class="oferta__valor num">${real(o.valor)}</span>
-  </div>
-  <p><b>Para:</b> ${o.destino === 'Aluno específico' ? `aluno <b>${esc(o.aluno)}</b>` : 'fundo de bolsas (a coordenação escolhe)'}</p>
-  ${o.mensagem ? `<p class="resp">“${esc(o.mensagem)}”</p>` : ''}
-  <form method="post" action="/admin/oferta"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="acao" value="${o.recebida_em ? 'pendente' : 'recebida'}">
-    <button type="submit" class="parcela" aria-pressed="${Boolean(o.recebida_em)}"><span class="parcela__nome">${o.recebida_em ? 'Recebida' : 'Marcar como recebida'}</span><span class="parcela__st">${o.recebida_em ? `${ico('certo')} ${esc(dataBR(o.recebida_em))}` : 'pendente'}</span></button>
-  </form>
-  <div class="acoes">
-    <a class="btn btn--wa" href="${esc(wa(o.whatsapp, agradece(o)))}" target="_blank" rel="noopener" title="${esc(foneBR(o.whatsapp))}">Agradecer no WhatsApp</a>
-    <form method="post" action="/admin/oferta" data-pergunta="Excluir a oferta de ${esc(o.nome)}?" class="confirma"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="acao" value="excluir"><button type="submit" class="excluir">Excluir</button></form>
-  </div>
-</article>`).join('');
-  return `<section class="ofertas" id="ofertas" aria-labelledby="ofertas-titulo">
-<h1 id="ofertas-titulo">Ofertas de bolsa</h1>
-<dl class="numeros">
-  <div><dt>Ofertado</dt><dd class="num">${real(ofertado)}</dd></div>
-  <div><dt>Recebido</dt><dd class="num">${real(recebido)}</dd></div>
-  <div><dt>Pedidos de bolsa</dt><dd class="num">${pedidos}<small> (${real(pedidos * 3 * VALOR_PARCELA)})</small></dd></div>
-</dl>
-<div class="lista">${cards || '<p class="vazio">Nenhuma oferta ainda.</p>'}</div>
-</section>`;
-}
-
-export function painel(linhas, email, { aviso = '', agora = new Date(), ofertas = [] } = {}) {
+export function painel(linhas, email, { aviso = '', agora = new Date() } = {}) {
   const conta = (campo) => {
     const m = {};
     for (const l of linhas) if (l[campo]) m[l[campo]] = (m[l[campo]] || 0) + 1;
@@ -376,11 +314,6 @@ dt { color: var(--color-muted); font-size: var(--text-xs); } dd { margin: 0; }
 .excluir { min-height: 48px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-stock); background: none; color: var(--color-error); font-weight: 600; cursor: pointer; }
 .excluir:hover { border-color: var(--color-error); }
 .vazio { color: var(--color-muted); }
-.ofertas { margin-top: var(--space-3xl); padding-top: var(--space-xl); border-top: 1px solid var(--color-rule); }
-.ofertas > h1 { margin-bottom: var(--space-lg); font-size: var(--text-3xl); line-height: 1; }
-.oferta__valor { flex: none; font-size: var(--text-xl); font-weight: 600; }
-.oferta .parcela { min-height: 48px; }
-.oferta .btn--wa { font-size: var(--text-sm); }
 @media (max-width: 48rem) {
   main { padding: var(--space-md) var(--space-md) var(--space-2xl); }
   .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
@@ -409,7 +342,6 @@ ${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}
 <div class="busca"><input type="search" id="busca" placeholder="Buscar por nome, WhatsApp, igreja…" aria-label="Buscar inscrição" autocomplete="off"><output id="contagem" aria-live="polite"></output></div>
 <div class="lista">${cards || '<p class="vazio">Nenhuma inscrição ainda.</p>'}</div>
 <p class="vazio" id="nada" hidden>Nenhuma inscrição com esse filtro.</p>
-${ofertasHTML(ofertas, linhas, agora)}
 </main>
 <script>
 const cards = [...document.querySelectorAll('.insc')];
@@ -534,23 +466,6 @@ export async function isentoAdmin(req, env, url) {
   return volta(row ? (liga ? `${row.nome} está isento das parcelas.` : `${row.nome} volta a pagar as parcelas.`) : 'Essa inscrição não existe mais.');
 }
 
-// Ofertas no painel: marcar recebida, voltar para pendente ou excluir.
-export async function ofertaAdmin(req, env, url) {
-  if (req.method !== 'POST') return new Response('Use POST.', { status: 405 });
-  if (req.headers.get('origin') !== url.origin) return new Response('Origem inválida.', { status: 403 });
-  const form = await req.formData();
-  const id = Number(form.get('id'));
-  const acao = String(form.get('acao'));
-  const volta = (aviso) => Response.redirect(`${url.origin}/admin?aviso=${encodeURIComponent(aviso)}#ofertas`, 303);
-  if (!Number.isInteger(id) || id < 1 || !['recebida', 'pendente', 'excluir'].includes(acao)) return volta('Pedido inválido.');
-  if (!PRODUCAO.includes(url.hostname)) return volta('Prévia: nada foi salvo.');
-  const row = acao === 'excluir'
-    ? await env.DB.prepare('DELETE FROM ofertas WHERE id = ? RETURNING nome').bind(id).first()
-    : await env.DB.prepare(`UPDATE ofertas SET recebida_em = ${acao === 'recebida' ? "datetime('now')" : 'NULL'} WHERE id = ? RETURNING nome`).bind(id).first();
-  if (!row) return volta('Essa oferta não existe mais.');
-  return volta(acao === 'excluir' ? `Oferta de ${row.nome} excluída.` : acao === 'recebida' ? `Oferta de ${row.nome} marcada como recebida.` : `Oferta de ${row.nome} voltou para pendente.`);
-}
-
 // Exclui uma inscrição. Só aceita POST vindo do próprio painel; nas prévias de PR não apaga nada.
 async function excluir(req, env, url) {
   if (req.method !== 'POST') return new Response('Use POST.', { status: 405 });
@@ -583,10 +498,6 @@ const app = {
     if (HOSTS_ANTIGOS.includes(url.hostname) && !url.pathname.startsWith('/api/') && !postDoPainel) {
       return Response.redirect(`https://${PROD_HOST}${url.pathname}${url.search}`, 301);
     }
-    if (url.pathname === '/api/oferta') {
-      if (req.method !== 'POST') return json({ ok: false, erro: 'Use POST.' }, 405);
-      return ofertar(req, env);
-    }
     if (url.pathname === '/api/interesse') {
       if (req.method !== 'POST') return json({ ok: false, erro: 'Use POST.' }, 405);
       return salvarInteresse(req, env);
@@ -614,7 +525,6 @@ const app = {
       if (!email) return naoEncontrado(); // sem o login do Access: nem confirma que o painel existe
       if (url.pathname === '/admin/excluir') return excluir(req, env, url);
       if (url.pathname === '/admin/pagamento') return pagamento(req, env, url);
-      if (url.pathname === '/admin/oferta') return ofertaAdmin(req, env, url);
       if (url.pathname === '/admin/whatsapp-de') return whatsappDe(req, env, url);
       if (url.pathname === '/admin/whatsapp') return whatsappAdmin(req, env, url);
       if (url.pathname === '/admin/isento') return isentoAdmin(req, env, url);
@@ -656,8 +566,7 @@ const app = {
         return new Response(csv(results), { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="inscricoes-aulas-musica.csv"' } });
       }
       const aviso = (url.searchParams.get('aviso') || '').slice(0, 120);
-      const ofertas = (await env.DB.prepare('SELECT * FROM ofertas ORDER BY id DESC').all()).results;
-      return new Response(painel(results, email, { aviso, ofertas }), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+      return new Response(painel(results, email, { aviso }), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
     }
     // Prévias dos PRs (workers.dev) não entram no Google: robots.txt fechado e noindex em tudo.
     if (!ehProducao(req.url)) {

@@ -13,7 +13,7 @@ const caminho = (f) => (f === 'index.html' ? '/' : `/${f.replace('.html', '')}`)
 const desHTML = (h) => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
 test('cada página pública tem título, descrição, canonical, Open Graph e ícone', () => {
-  assert.ok(paginas.length >= 7);
+  assert.ok(paginas.length >= 6);
   const titulos = new Set();
   for (const f of paginas) {
     const s = ler(f);
@@ -37,21 +37,19 @@ test('cada página pública tem título, descrição, canonical, Open Graph e í
   for (const a of ['img/compartilhar.jpg', 'favicon.ico', 'robots.txt', 'sitemap.xml']) assert.ok(readFileSync(`public/${a}`).length > 0, a);
 });
 
-test('dados estruturados: JSON válido, endereço igual ao da página e FAQ igual ao texto', () => {
+test('dados estruturados: JSON válido, FAQ igual ao texto e preço igual ao da página', () => {
   for (const f of paginas) {
     for (const [, j] of ler(f).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(j);
   }
   const ld = (f) => JSON.parse(ler(f).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
   const duvidas = ler('duvidas.html');
-  const igreja = ld('index.html').find((x) => x['@type'] === 'Church');
-  assert.ok(duvidas.includes(igreja.address.streetAddress) && duvidas.includes(igreja.address.postalCode), 'endereço do JSON-LD igual ao da página Dúvidas');
   // O FAQ do JSON-LD tem que ser o mesmo da página: mudou uma pergunta, mude os dois.
   const faq = ld('duvidas.html').find((x) => x['@type'] === 'FAQPage').mainEntity;
   const naPagina = [...duvidas.matchAll(/<summary>(.*?)<\/summary>\s*([\s\S]*?)\s*<\/details>/g)].map(([, q, a]) => [desHTML(q), desHTML(a)]);
   assert.deepEqual(faq.map((q) => [q.name, q.acceptedAnswer.text]), naPagina);
   const cursos = ld('aulas.html').filter((x) => x['@type'] === 'Course');
   assert.deepEqual(cursos.map((c) => c.name), ['Aulas de violão', 'Aulas de guitarra', 'Aulas de baixo', 'Aulas de bateria', 'Aulas de teclado']);
-  assert.ok(ler('aulas.html').includes('R$ 150') && cursos.every((c) => c.offers.price === '150'));
+  assert.ok(ler('aulas.html').includes('R$ 29,90') && cursos.every((c) => c.offers.price === '29.90'));
 });
 
 test('sitemap com todas as páginas públicas; robots não entrega os endereços privados', () => {
