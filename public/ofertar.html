@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oferte uma bolsa | Aulas de música na Igreja Metodista em Ceilândia Norte</title>
+<meta name="description" content="Pague a mensalidade de um aluno que não pode pagar: R$ 150 cobre os 3 meses de aula de música na Igreja Metodista em Ceilândia Norte.">
+<link rel="canonical" href="https://aulasonline.adoremore.com.br/ofertar">
+<meta name="theme-color" content="#f7f3e8">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/app-192.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta property="og:site_name" content="Aulas de música da Igreja Metodista em Ceilândia Norte">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Oferte uma bolsa nas aulas de música">
+<meta property="og:description" content="Com R$ 150 você paga os 3 meses de aula de um aluno. Para o fundo de bolsas ou para alguém que você conhece.">
+<meta property="og:url" content="https://aulasonline.adoremore.com.br/ofertar">
+<meta property="og:image" content="https://aulasonline.adoremore.com.br/img/compartilhar.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Violão, guitarra, bateria, baixo e teclado. Aulas de música aos sábados, das 16h às 17h, em Ceilândia Norte.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#ofertar">Pular para a oferta</a>
+
+<header class="topo">
+  <div class="container nav">
+    <a class="wordmark" href="/"><img src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore"><span><b>Aulas online</b>de música</span></a>
+    <nav class="menu" aria-label="Menu principal">
+      <button class="menu__botao" type="button" aria-expanded="false" aria-controls="menu-links"><span class="menu__icone" aria-hidden="true"></span>Menu</button>
+      <ul class="menu__links" id="menu-links">
+        <li><a href="/aulas">Aulas</a></li>
+        <li><a href="/area-do-aluno">Área do aluno</a></li>
+        <li><a href="/outras-aulas">Outras aulas</a></li>
+        <li><a href="/professores">Professores</a></li>
+        <li><a href="/duvidas">Dúvidas</a></li>
+      </ul>
+    </nav>
+    <a class="btn nav__entrar" href="/aluno">Entrar</a>
+  </div>
+</header>
+
+<main>
+  <section class="container signup pagina-oferta" id="ofertar" aria-labelledby="ofertar-titulo">
+    <div class="signup__side">
+      <h1 id="ofertar-titulo">Oferte uma bolsa</h1>
+      <p class="lead">Tem gente que quer aprender e não pode pagar.</p>
+      <ul class="destaques destaques--coluna">
+        <li><svg class="ico" aria-hidden="true"><use href="/icones.svg#moeda"/></svg><b>R$ 50</b><span>paga 1 mês de aula</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="/icones.svg#coracao"/></svg><b>R$ 150</b><span>paga os 3 meses de um aluno</span></li>
+        <li><svg class="ico" aria-hidden="true"><use href="/icones.svg#pessoas"/></svg><b>Você escolhe para quem <span class="dica"><button type="button" class="dica__botao" aria-expanded="false" aria-controls="dica-fundo"><svg class="ico" aria-hidden="true"><use href="/icones.svg#info"/></svg><span class="visually-hidden">O que é o fundo de bolsas?</span></button><span class="dica__balao" id="dica-fundo" role="note" hidden><b>O que é o fundo de bolsas?</b> A oferta vai para a coordenação, que escolhe quem recebe entre quem pediu bolsa.</span></span></b><span>o fundo de bolsas ou um aluno que você conhece</span></li>
+      </ul>
+    </div>
+
+    <div>
+      <form id="form-oferta" class="card" novalidate>
+        <fieldset class="group">
+          <legend>Sobre você</legend>
+          <div class="field">
+            <label for="of-nome">Seu nome</label>
+            <input class="input" type="text" id="of-nome" name="nome" required autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="of-whatsapp">WhatsApp com DDD</label>
+            <input class="input" type="tel" id="of-whatsapp" name="whatsapp" required placeholder="(61) 99999-0000" autocomplete="tel-national" inputmode="tel" maxlength="16" pattern="\(\d{2}\) \d{4,5}-\d{4}">
+          </div>
+        </fieldset>
+
+        <fieldset class="group pills">
+          <legend class="group__title">Quanto você quer ofertar?</legend>
+          <input type="radio" name="valor" value="150" id="of-v150" required><label for="of-v150">R$ 150: bolsa completa (3 meses)</label>
+          <input type="radio" name="valor" value="100" id="of-v100"><label for="of-v100">R$ 100: 2 meses</label>
+          <input type="radio" name="valor" value="50" id="of-v50"><label for="of-v50">R$ 50: 1 mês</label>
+          <input type="radio" name="valor" value="outro" id="of-vout"><label for="of-vout">Outro valor</label>
+        </fieldset>
+        <div class="field reveal" id="of-box-valor" hidden>
+          <label for="of-valor-outro">Valor em reais</label>
+          <input class="input" type="number" id="of-valor-outro" name="valor_outro" min="10" step="1" inputmode="numeric" autocomplete="off" placeholder="Ex.: 100">
+        </div>
+
+        <fieldset class="group pills pills--stack">
+          <legend class="group__title">Para quem é a oferta?</legend>
+          <input type="radio" name="destino" value="Fundo de bolsas" id="of-fundo" required><label for="of-fundo">Fundo de bolsas: a coordenação escolhe quem recebe</label>
+          <input type="radio" name="destino" value="Aluno específico" id="of-aluno-r"><label for="of-aluno-r">Um aluno específico</label>
+        </fieldset>
+        <div class="field reveal" id="of-box-aluno" hidden>
+          <label for="of-aluno">Nome do aluno</label>
+          <input class="input" type="text" id="of-aluno" name="aluno" autocomplete="off">
+        </div>
+
+        <label class="consent"><input type="checkbox" name="anonimo" value="Sim"> Prefiro que o aluno não saiba quem ofertou.</label>
+
+        <div class="field">
+          <label for="of-mensagem">Mensagem <span class="hint">(opcional)</span></label>
+          <textarea class="input" id="of-mensagem" name="mensagem" rows="3"></textarea>
+        </div>
+
+        <div class="visually-hidden" aria-hidden="true"><label for="of-site">Não preencha</label><input type="text" id="of-site" name="site" tabindex="-1" autocomplete="off"></div>
+        <button type="submit" class="btn btn--primary submit" id="of-enviar">Quero ofertar</button>
+        <p class="help" id="of-envio" aria-live="polite"></p>
+      </form>
+
+      <section id="of-sucesso" class="card done" hidden tabindex="-1">
+        <p class="done__ok">Oferta registrada</p>
+        <h2>Deus abençoe sua generosidade!</h2>
+        <div class="pix-oferta" id="of-pix" hidden>
+          <p>Pague pelo Pix e depois mande o comprovante no WhatsApp.</p>
+          <button type="button" class="btn btn--primary" id="of-pix-copiar" hidden>Copiar código Pix</button>
+          <p class="hint" id="of-pix-copiado" aria-live="polite"></p>
+          <a class="btn" id="of-pix-link" target="_blank" rel="noopener">Abrir a cobrança (QR code)</a>
+        </div>
+        <p id="of-sem-pix">Agora mande sua oferta para a coordenação no WhatsApp. Lá passamos o Pix e confirmamos quando o valor chegar.</p>
+        <a class="btn" id="of-wpp" target="_blank" rel="noopener">Enviar oferta no WhatsApp</a>
+      </section>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot__sheet">
+    <div class="container foot__grid">
+      <div>
+        <img class="foot__logo" src="/img/adoremore-negativa.svg" width="633" height="100" alt="AdoreMore" loading="lazy">
+        <h2>Igreja Metodista em Ceilândia Norte</h2>
+        <p>Aulas de música todo sábado, das 16h às 17h. Inscrições até sexta, 11/12, às 18h, ou até acabarem as 40 vagas.</p>
+      </div>
+      <div class="foot__contato">
+        <p class="foot__nome">Coordenação: <b>Lucas Junior</b></p>
+        <p><a href="https://wa.me/5561995111876?text=Ol%C3%A1!%20Tenho%20uma%20d%C3%BAvida%20sobre%20as%20aulas%20de%20m%C3%BAsica." target="_blank" rel="noopener">Dúvidas? Fale com a coordenação no WhatsApp</a></p>
+        <p><a href="/duvidas">Perguntas frequentes</a></p>
+        <p><a href="/ofertar">Oferte uma bolsa</a></p>
+      </div>
+    </div>
+    <p class="container foot__credito">Site feito por <a href="https://lucasjrdev.com" target="_blank" rel="noopener">Lucas Junior</a>.</p>
+  </div>
+</footer>
+
+<script>
+// Cobranças Pix do Nubank por valor. Valor sem link: a coordenação passa o Pix pelo WhatsApp.
+const PIX_COBRANCA = {
+  50: {
+    link: 'https://nubank.com.br/cobrar/bt98z/6b0368c3-e885-4dca-a336-8f20bf80ac07',
+    codigo: '00020126580014BR.GOV.BCB.PIX01360d864b51-a83d-4ab0-8743-2fc8d7e41e72520400005303986540550.005802BR5925Lucas Alves Franca Junior6009SAO PAULO62140510yabcEtCbas6304E497',
+  },
+  100: {
+    link: 'https://nubank.com.br/cobrar/bt98z/6b0367a2-e291-4526-a1a9-0b8dc65dc7d3',
+    codigo: '00020126580014BR.GOV.BCB.PIX01360d864b51-a83d-4ab0-8743-2fc8d7e41e725204000053039865406100.005802BR5925Lucas Alves Franca Junior6009SAO PAULO62140510eEgIAprbul63043F03',
+  },
+  150: {
+    link: 'https://nubank.com.br/cobrar/bt98z/6b036769-0526-4c98-964e-59dec476b845',
+    codigo: '00020126580014BR.GOV.BCB.PIX01360d864b51-a83d-4ab0-8743-2fc8d7e41e725204000053039865406150.005802BR5925Lucas Alves Franca Junior6009SAO PAULO62140510BFrAaSgtWu6304CB3A',
+  },
+};
+
+// Oferta de bolsa
+const fo = document.getElementById('form-oferta');
+const ofEl = (id) => document.getElementById(id);
+const ofAtualizar = () => {
+  const outro = fo.elements.valor.value === 'outro';
+  ofEl('of-box-valor').hidden = !outro; ofEl('of-valor-outro').required = outro;
+  const aluno = fo.elements.destino.value === 'Aluno específico';
+  ofEl('of-box-aluno').hidden = !aluno; ofEl('of-aluno').required = aluno;
+};
+fo.addEventListener('change', ofAtualizar);
+ofEl('of-whatsapp').addEventListener('input', (e) => {
+  let d = e.target.value.replace(/\D/g, '');
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  d = d.slice(0, 11);
+  const meio = d.length > 10 ? 7 : 6;
+  e.target.value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, meio)}-${d.slice(meio)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d;
+});
+ofEl('of-pix-copiar').addEventListener('click', async (e) => {
+  const codigo = e.currentTarget.dataset.codigo;
+  try {
+    await navigator.clipboard.writeText(codigo);
+    ofEl('of-pix-copiado').textContent = 'Código copiado! Abra o app do seu banco, escolha Pix copia e cola e cole o código.';
+  } catch {
+    ofEl('of-pix-copiado').textContent = 'Não consegui copiar sozinho. Código: ' + codigo;
+  }
+});
+fo.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  ofAtualizar();
+  const envio = ofEl('of-envio');
+  envio.className = 'help'; envio.textContent = '';
+  if (!fo.reportValidity()) return;
+  const btn = ofEl('of-enviar');
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Enviando…';
+  try {
+    const r = await fetch('/api/oferta', { method: 'POST', body: new URLSearchParams(new FormData(fo)) });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok || !res.ok) throw new Error(res.erro || 'Não foi possível enviar. Tente de novo em um minuto.');
+    const v = fo.elements.valor.value === 'outro' ? Number(ofEl('of-valor-outro').value) : Number(fo.elements.valor.value);
+    const para = fo.elements.destino.value === 'Aluno específico' ? 'a bolsa de ' + ofEl('of-aluno').value.trim() : 'o fundo de bolsas';
+    const anon = fo.elements.anonimo.checked ? ' Prefiro que o aluno não saiba quem ofertou.' : '';
+    const pix = PIX_COBRANCA[v];
+    // Com cobrança Pix a pessoa já pagou: o WhatsApp leva o comprovante, não pede o Pix.
+    const texto = `Olá! Sou ${ofEl('of-nome').value.trim()} e ${pix ? 'fiz' : 'quero fazer'} uma oferta de R$ ${v.toLocaleString('pt-BR')} para ${para} das aulas de música.${anon} ${pix ? 'Segue o comprovante do Pix.' : 'Pode me passar o Pix?'}`;
+    ofEl('of-wpp').href = 'https://wa.me/5561995111876?text=' + encodeURIComponent(texto);
+    ofEl('of-pix').hidden = !pix;
+    ofEl('of-sem-pix').hidden = Boolean(pix);
+    if (pix) {
+      ofEl('of-pix-link').href = pix.link;
+      ofEl('of-pix-copiar').hidden = !pix.codigo;
+      ofEl('of-pix-copiar').dataset.codigo = pix.codigo || '';
+      ofEl('of-pix-copiar').textContent = 'Copiar código Pix de R$ ' + v;
+      ofEl('of-pix-link').textContent = pix.codigo ? 'Abrir a cobrança (QR code)' : 'Pagar R$ ' + v + ' pelo Pix';
+      ofEl('of-pix-link').className = pix.codigo ? 'btn' : 'btn btn--primary';
+      ofEl('of-wpp').textContent = 'Mandar comprovante no WhatsApp';
+    }
+    fo.hidden = true;
+    const ok = ofEl('of-sucesso');
+    ok.hidden = false; ok.scrollIntoView(); ok.focus();
+  } catch (err) {
+    envio.className = 'help help--error';
+    envio.textContent = err instanceof TypeError ? 'Não foi possível enviar. Verifique sua internet e tente de novo.' : err.message;
+    btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Quero ofertar';
+  }
+});
+</script>
+</body>
+</html>

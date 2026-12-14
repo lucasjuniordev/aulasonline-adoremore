@@ -1,0 +1,25 @@
+{
+  "name": "aulasonline-adoremore",
+  "compatibility_date": "2026-11-01",
+  // Aulas Online, da AdoreMore: cópia das Aulas de Música da igreja, com banco e gravações próprios.
+  // O Worker grava inscrições (/api/inscricao) e mostra o painel (/admin); o resto é o site estático de public/
+  "main": "src/index.js",
+  // run_worker_first em tudo: o Worker põe os cabeçalhos de segurança e trata /aluno, /prof e /admin antes dos arquivos
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "aulasonline-alunos", "database_id": "c2c8e507-62cc-48e8-8915-44e3719d4c79" }],
+  // Áudios que os alunos gravam para o professor (src/gravacoes.js). O bucket é privado: só o Worker lê e grava.
+  "r2_buckets": [{ "binding": "GRAVACOES", "bucket_name": "aulasonline-gravacoes" }],
+  // Todo dia às 09:17 de Brasília: apaga do R2 os vídeos com mais de 14 dias (src/gravacoes.js) e avisa a lição que começa hoje.
+  // Quarta às 18h de Brasília: lembretes por push (src/lembretes.js; o código compara com CRON_LEMBRETES).
+  "triggers": { "crons": ["17 12 * * *", "0 21 * * 3"] },
+  // /admin exige um app do Cloudflare Access para aulasonline.adoremore.com.br/admin*. Enquanto ACCESS_AUD estiver vazio, o /admin não abre para ninguém.
+  "vars": { "ACCESS_TEAM": "plain-cake-c5d5.cloudflareaccess.com", "ACCESS_AUD": "" },
+  "routes": [{ "pattern": "aulasonline.adoremore.com.br", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Prévias não herdam bindings: ligam no mesmo banco para dar para testar a área do aluno. O código não grava nada fora da produção.
+  "previews": {
+    "d1_databases": [{ "binding": "DB", "database_name": "aulasonline-alunos", "database_id": "c2c8e507-62cc-48e8-8915-44e3719d4c79" }],
+    "r2_buckets": [{ "binding": "GRAVACOES", "bucket_name": "aulasonline-gravacoes" }]
+  }
+}
