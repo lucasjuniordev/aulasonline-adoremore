@@ -59,7 +59,7 @@ export function insightDo(a, dados, { licao = null, liberadas = new Set(), comen
   const principal = grupos[0] || null;
   const MSG = {
     sem_acesso: () => mensagemAcesso(a),
-    gravacao: () => carta(a, 'O Prof Júnior comentou a sua gravação. Dá uma olhada no que ele disse:', (n) => `O Prof Júnior comentou a gravação de ${n}. Vale ver com ${n} o que ele disse:`, '/aluno/ferramentas#gravar'),
+    gravacao: () => carta(a, 'O Prof Júnior comentou a sua gravação. Dá uma olhada no que ele disse:', (n) => `O Prof Júnior comentou a gravação de ${n}. Vale ver com ${n} o que ele disse:`, '/aluno/gravar#gravar'),
     prova: () => { const t = provas.map((p) => p.titulo).join(' e '); return carta(a, `A ${t} já está liberada para você. Quando puder, faça na área do aluno:`, (n) => `A ${t} já está liberada para ${n}. Se puder, lembre de fazer na área do aluno:`, '/aluno/provas'); },
     licao: () => { const f = prog.itens.filter((i) => !i.feito).map((i) => `- ${i.nome}`).join('\n'); return carta(a, `A lição de casa (${licao.titulo}) está em ${prog.feitos} de ${prog.total}. Falta:\n${f}`, (n) => `A lição de casa de ${n} (${licao.titulo}) está em ${prog.feitos} de ${prog.total}. Falta:\n${f}`); },
     faltou: () => carta(a, `Sentimos sua falta no sábado ${curto(ultimaAula)}. A aula está na área do aluno, para você não ficar para trás:`, (n) => `Sentimos falta de ${n} no sábado ${curto(ultimaAula)}. A aula está na área do aluno, para não ficar para trás:`),
