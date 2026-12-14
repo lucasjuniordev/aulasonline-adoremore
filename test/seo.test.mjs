@@ -49,7 +49,7 @@ test('dados estruturados: JSON válido, FAQ igual ao texto e preço igual ao da 
   assert.deepEqual(faq.map((q) => [q.name, q.acceptedAnswer.text]), naPagina);
   const cursos = ld('aulas.html').filter((x) => x['@type'] === 'Course');
   assert.deepEqual(cursos.map((c) => c.name), ['Aulas de violão', 'Aulas de guitarra', 'Aulas de baixo', 'Aulas de bateria', 'Aulas de teclado']);
-  assert.ok(ler('aulas.html').includes('R$ 29,90') && cursos.every((c) => c.offers.price === '29.90'));
+  assert.ok(ler('aulas.html').includes('R$ 29,99') && cursos.every((c) => c.offers.price === '29.99'));
 });
 
 test('sitemap com todas as páginas públicas; robots não entrega os endereços privados', () => {

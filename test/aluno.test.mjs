@@ -538,7 +538,7 @@ test('site em páginas: o mesmo menu e o mesmo rodapé em todas, links que exist
   assert.equal(topos.size, 1, 'o menu mudou numa página e não nas outras');
   assert.equal(rodapes.size, 1, 'o rodapé mudou numa página e não nas outras');
   // preços iguais nas páginas
-  for (const f of ['index.html', 'aulas.html', 'duvidas.html']) assert.ok(ler(f).includes('R$ 29,90') && ler(f).includes('R$ 24,00') && ler(f).includes('R$ 288,00'), f);
+  for (const f of ['index.html', 'aulas.html', 'duvidas.html']) assert.ok(ler(f).includes('R$ 29,99') && ler(f).includes('R$ 20,99') && ler(f).includes('R$ 251,88'), f);
 });
 
 test('o G maiúsculo vem de uma fonte própria (na Chillax ele parece um C), e só ele', () => {
