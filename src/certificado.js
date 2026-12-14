@@ -75,7 +75,7 @@ body { margin: 0; font-weight: 500; -webkit-print-color-adjust: exact; print-col
 .folha { position: relative; width: 297mm; height: 210mm; margin: 0 auto; padding: 14mm; box-sizing: border-box; background: var(--color-card); box-shadow: var(--shadow-card); }
 .moldura { display: grid; grid-template-rows: auto 1fr auto; height: 100%; padding: 12mm 18mm; box-sizing: border-box; border: 2.5mm solid var(--color-accent); border-radius: 8mm; text-align: center; }
 .topo { display: flex; align-items: center; justify-content: space-between; }
-.topo img.logo { width: 52mm; height: auto; }
+.topo img.logo { width: 60mm; height: auto; }
 .topo img.mod { width: 22mm; height: 22mm; border-radius: 6mm; object-fit: cover; }
 .meio { display: grid; align-content: center; gap: 5mm; }
 .sobre { font-size: 13pt; color: var(--color-muted); }
@@ -101,15 +101,15 @@ h1 { font-family: var(--font-display); font-size: 46pt; line-height: 1; letter-s
 </div>
 <div class="folha-area"><article class="folha" aria-label="Certificado">
   <div class="moldura">
-    <div class="topo"><img class="logo" src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore"><img class="mod" src="${esc(m.img)}" alt="" width="512" height="512"></div>
+    <div class="topo"><img class="logo" src="/img/classmore.svg" width="676" height="83" alt="classmore"><img class="mod" src="${esc(m.img)}" alt="" width="512" height="512"></div>
     <div class="meio">
       <h1>Certificado</h1>
       <p class="sobre">Certificamos que</p>
       <p class="nome">${esc(aluno.nome)}</p>
-      <p class="texto">concluiu o <b>módulo de ${esc(aluno.modulo)}</b> das Aulas Online da AdoreMore${detalhe ? `, com ${esc(detalhe)}` : ''}.</p>
+      <p class="texto">concluiu o <b>módulo de ${esc(aluno.modulo)}</b> da classmore, aulas online da AdoreMore${detalhe ? `, com ${esc(detalhe)}` : ''}.</p>
       <p class="data">${esc(fmtLongo.format(quando))}</p>
     </div>
-    <div class="assinaturas"><div>Coordenação das Aulas Online</div><div>Professor de ${esc(aluno.modulo)}</div></div>
+    <div class="assinaturas"><div>Coordenação da classmore</div><div>Professor de ${esc(aluno.modulo)}</div></div>
   </div>
   <p class="codigo">Código ${esc(codigo)}</p>
 </article></div>

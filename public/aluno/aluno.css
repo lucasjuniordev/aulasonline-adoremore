@@ -11,7 +11,7 @@ body.fora { padding-bottom: 0; }
 /* Topo e abas */
 .topo { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); max-width: 760px; margin: 0 auto; padding: var(--space-sm) var(--space-md); }
 .topo__marca { display: flex; align-items: center; min-height: 44px; }
-.topo__marca img { width: 108px; height: auto; }
+.topo__marca img { width: 140px; height: auto; }
 .topo__quem { display: grid; text-align: right; line-height: 1.2; }
 .topo__quem b { font-family: var(--font-display); font-size: var(--text-lg); }
 .topo__quem span { color: var(--color-muted); font-size: var(--text-sm); }
@@ -68,7 +68,7 @@ body.fora { padding-bottom: 0; }
 
 /* Entrar */
 .entrar { max-width: 420px; margin: 0 auto; padding-top: var(--space-xl); }
-.entrar__logo { width: 150px; margin-bottom: var(--space-lg); }
+.entrar__logo { width: 190px; margin-bottom: var(--space-lg); }
 .entrar__marca { display: inline-block; }
 .senha { position: relative; display: flex; }
 .senha input { flex: 1; padding-right: var(--space-3xl); }

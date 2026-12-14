@@ -2,10 +2,10 @@
 // - Páginas: primeiro a internet; sem internet, a cópia da última vez que a página abriu ou a página "sem internet".
 // - Arquivos (CSS, JS, imagens, fontes): sai da cópia na hora e atualiza por trás.
 // - Nada de POST, áudio de gravação ou painel no cache. Ao sair da conta, as páginas guardadas são apagadas.
-const VERSAO = 'v21'; // v21: sem jogos e ferramentas (Aulas Online); v20: aula 3 (12/12), desafios das aulas 1 e 2; v19: aula 2 com sustenidos e seletor de aulas; v18: aula 2 (05/12), exercícios e fases da aula 2; v17: pausa nas ajudas, dedos e mãos, ajustes de celular; v16: Ver e ouvir nos exercícios; v15: avisos no celular (push); v14: botão Feedback; v13: sugestões do Prof Robson na bateria
+const VERSAO = 'v22'; // v22: marca classmore; v21: sem jogos e ferramentas (Aulas Online); v20: aula 3 (12/12), desafios das aulas 1 e 2; v19: aula 2 com sustenidos e seletor de aulas; v18: aula 2 (05/12), exercícios e fases da aula 2; v17: pausa nas ajudas, dedos e mãos, ajustes de celular; v16: Ver e ouvir nos exercícios; v15: avisos no celular (push); v14: botão Feedback; v13: sugestões do Prof Robson na bateria
 const ARQUIVOS = `arquivos-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
-const BASE = ['/tokens.css', '/base.css', '/aluno/aluno.css', '/aluno/app.js', '/aluno/sons.js', '/aluno/demo.js', '/tocador.js', '/aluno/offline.html', '/img/adoremore.svg', '/img/app-192.png', '/fontes/g-outfit.woff'];
+const BASE = ['/tokens.css', '/base.css', '/aluno/aluno.css', '/aluno/app.js', '/aluno/sons.js', '/aluno/demo.js', '/tocador.js', '/aluno/offline.html', '/img/classmore.svg', '/img/app-192.png', '/fontes/g-outfit.woff'];
 // Páginas guardadas para usar sem internet.
 const GUARDAR = /^\/aluno(\/(provas|conta))?$/;
 
@@ -68,7 +68,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { /* aviso sem corpo legível */ }
-  e.waitUntil(self.registration.showNotification(d.title || 'Aulas Online', { body: d.body || '', icon: '/img/app-192.png', badge: '/img/app-192.png', data: { url: d.url || '/aluno' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'classmore', { body: d.body || '', icon: '/img/app-192.png', badge: '/img/app-192.png', data: { url: d.url || '/aluno' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

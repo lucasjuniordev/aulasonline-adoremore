@@ -46,9 +46,9 @@ function paginaEntrar({ erro = '', email = '' } = {}) {
   return layout({
     titulo: 'Professor',
     corpo: `<section class="entrar">
-  <img class="entrar__logo" src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore">
+  <img class="entrar__logo" src="/img/classmore.svg" width="676" height="83" alt="classmore">
   <h1>Área do professor</h1>
-  <p class="lead">Aulas Online da AdoreMore</p>
+  <p class="lead">Aulas online de música da AdoreMore</p>
   <form method="post" action="/prof/entrar" class="cartao form">
     ${erro ? `<p class="erro" role="alert">${esc(erro)}</p>` : ''}
     <label>E-mail<input name="email" type="email" value="${esc(email)}" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -202,7 +202,7 @@ export async function rotasProfessor(req, env, url) {
 export function mensagemAcessoProf(prof) {
   return [
     `Olá, ${PRIMEIRO(prof.nome)}!`,
-    `Aqui é das Aulas Online, da AdoreMore. Sua área de professor já está no ar: a sua turma de ${instrumentosDe(prof).join(', ').replace(/, ([^,]*)$/, ' e $1')}, e o conteúdo dos alunos.`,
+    `Aqui é da classmore, aulas online da AdoreMore. Sua área de professor já está no ar: a sua turma de ${instrumentosDe(prof).join(', ').replace(/, ([^,]*)$/, ' e $1')}, e o conteúdo dos alunos.`,
     '',
     `*Endereço:* https://${PROD_HOST}/prof`,
     `*Login:* ${prof.email}`,

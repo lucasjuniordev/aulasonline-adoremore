@@ -1,7 +1,7 @@
 {
-  "name": "Aulas Online AdoreMore",
-  "short_name": "Aulas Online",
-  "description": "Área do aluno das Aulas Online da AdoreMore: aulas, material, provas e gravações.",
+  "name": "classmore",
+  "short_name": "classmore",
+  "description": "Área do aluno da classmore, aulas online da AdoreMore: aulas, material, provas e gravações.",
   "lang": "pt-BR",
   "id": "/aluno",
   "start_url": "/aluno",

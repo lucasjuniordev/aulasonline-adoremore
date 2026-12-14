@@ -466,7 +466,7 @@ test('interesse nas Aulas Online: formulário da página, API e painel', async (
   // Menor de 18 precisa do responsável; adulto não guarda responsável
   assert.match(validarInteresse(f({ ...ok, responsavel: '' })).erro, /responsável/);
   assert.equal(validarInteresse(f({ ...ok, idade: '30' })).dados.responsavel, null);
-  assert.equal(mensagemInteresse({ nome: 'Joana Lima', responsavel: 'Marta Lima', areas: 'Turma online', instrumento_online: 'Bateria' }), 'Olá, Marta! Aqui é das Aulas Online, da AdoreMore. Vocês deixaram no nosso site o interesse de Joana em aulas online de bateria.');
+  assert.equal(mensagemInteresse({ nome: 'Joana Lima', responsavel: 'Marta Lima', areas: 'Turma online', instrumento_online: 'Bateria' }), 'Olá, Marta! Aqui é da classmore, aulas online da AdoreMore. Vocês deixaram no nosso site o interesse de Joana em aulas online de bateria.');
   assert.match(validarInteresse(f({ ...ok, area: [] })).erro, /pelo menos uma/);
   assert.match(validarInteresse(f({ ...ok, area: ['Voz'] })).erro, /pelo menos uma/); // as áreas da igreja saíram
   assert.match(validarInteresse(f({ ...ok, instrumento_online: '' })).erro, /turma online/);

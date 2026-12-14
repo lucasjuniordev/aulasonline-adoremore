@@ -25,7 +25,7 @@ const referencia = (s) => { const m = REF.exec(String(s ?? '')); return m ? { al
 
 // Link do checkout para o aluno. Quem volta de lá cai na tela de entrar.
 export async function linkDePagamento(env, aluno, plano, origem) {
-  const external_reference = `aulas:${aluno.id}:${plano}`, nome = `Aulas Online AdoreMore (${NOME_PLANO[plano]})`, volta = `${origem}/aluno/entrar?pago=1`;
+  const external_reference = `aulas:${aluno.id}:${plano}`, nome = `classmore, aulas online da AdoreMore (${NOME_PLANO[plano]})`, volta = `${origem}/aluno/entrar?pago=1`;
   if (plano === 'mensal') {
     return (await mp(env, '/preapproval', { method: 'POST', body: JSON.stringify({
       reason: nome, external_reference, payer_email: aluno.email, back_url: volta, status: 'pending',
