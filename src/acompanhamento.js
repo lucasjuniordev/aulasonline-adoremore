@@ -11,28 +11,26 @@ import { FERRAMENTAS, minutos, progressoLicao } from './treino.js';
 export const DIAS_SUMIDO = 7;
 const somaDias = (dia, n) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const curto = (dia) => dia.split('-').reverse().slice(0, 2).join('/');
-const STATUS = { presente: 'presente', falta: 'falta', justificada: 'falta justificada' };
 
 // Lê de uma vez tudo o que entra no acompanhamento, já separado por aluno: { id: { placares, partidas, ... } }.
 export async function carregarAcompanhamento(env) {
   const q = async (sql) => (await env.DB.prepare(sql).all()).results;
   const talvez = async (sql) => { try { return await q(sql); } catch { return []; } }; // tabelas de migrações novas
-  const [placares, partidas, provas, progresso, vistas, presencas, atividade, gravacoes] = await Promise.all([
+  const [placares, partidas, provas, progresso, vistas, atividade, gravacoes] = await Promise.all([
     q('SELECT id, aluno_id, jogo, valor, total, erros, estrelas, feita_em FROM placares'),
     q('SELECT id, aluno_id, fase, acertos, total, xp, concluida, feita_em FROM jogos_partidas'),
     q('SELECT aluno_id, prova, acertos, total, feita_em FROM provas'),
     q('SELECT aluno_id, item, feito_em FROM progresso'),
     q('SELECT aluno_id, encontro, versao, vezes, primeira_em, ultima_em FROM aulas_vistas'),
-    q('SELECT aluno_id, data, status FROM presencas'),
     talvez("SELECT aluno_id, dia, tipo, item, segundos, vezes FROM atividade WHERE dia >= date('now', '-70 days')"),
     talvez('SELECT aluno_id, tipo, criada_em FROM gravacoes'),
   ]);
   const por = {};
   const de = (id) => (por[id] ||= vazio());
-  for (const [nome, lista] of Object.entries({ placares, partidas, provas, progresso, vistas, presencas, atividade, gravacoes })) for (const r of lista) de(r.aluno_id)[nome].push(r);
+  for (const [nome, lista] of Object.entries({ placares, partidas, provas, progresso, vistas, atividade, gravacoes })) for (const r of lista) de(r.aluno_id)[nome].push(r);
   return por;
 }
-const vazio = () => ({ placares: [], partidas: [], provas: [], progresso: [], vistas: [], presencas: [], atividade: [], gravacoes: [] });
+const vazio = () => ({ placares: [], partidas: [], provas: [], progresso: [], vistas: [], atividade: [], gravacoes: [] });
 
 // Última coisa que o aluno fez (ou a última visita), em UTC "AAAA-MM-DD HH:MM:SS"; null se nunca entrou.
 export function ultimaAtividade(aluno, dados = vazio()) {
@@ -80,7 +78,6 @@ export function resumoSemana(aluno, dados = vazio(), agora = new Date(), { licao
   for (const x of dados.atividade || []) if (x.dia >= ini && x.dia <= hoje && x.segundos >= 30) dias.add(x.dia);
   const linhas = [];
   if (dias.size) linhas.push(`Treinou em ${dias.size === 1 ? '1 dia' : `${dias.size} dias`}`);
-  for (const x of dados.presencas.filter((x) => x.data >= ini && x.data <= hoje).sort((a, b) => a.data.localeCompare(b.data))) linhas.push(`Presença no sábado ${curto(x.data)}: ${STATUS[x.status] || x.status}`);
   const encontros = Object.fromEntries(encontrosDo(aluno.modulo).map((e) => [e.id, e]));
   const aulas = [...new Set(p.vistas.map((v) => v.encontro))].map((id) => encontros[id]).filter(Boolean);
   if (aulas.length) linhas.push(`Abriu ${aulas.map((e) => `a aula ${e.numero}`).join(' e ')}`);
@@ -108,7 +105,7 @@ export function resumoSemana(aluno, dados = vazio(), agora = new Date(), { licao
   if (licao) { const pl = progressoLicao(licao, dados); linhas.push(`Lição de casa (${licao.titulo}): ${pl.feitos} de ${pl.total}${pl.completa ? ', completa' : ''}`); }
   // XP e medalhas: o estado de agora comparado com o de antes da semana.
   const antesDe = (lista, campo) => lista.filter((x) => diaDe(x[campo]) < ini);
-  const antes = estadoMotivacao(aluno, { ...dados, placares: antesDe(dados.placares, 'feita_em'), partidas: antesDe(dados.partidas, 'feita_em'), provas: antesDe(dados.provas, 'feita_em'), progresso: antesDe(dados.progresso, 'feito_em'), presencas: dados.presencas.filter((x) => x.data < ini) }, agora);
+  const antes = estadoMotivacao(aluno, { ...dados, placares: antesDe(dados.placares, 'feita_em'), partidas: antesDe(dados.partidas, 'feita_em'), provas: antesDe(dados.provas, 'feita_em'), progresso: antesDe(dados.progresso, 'feito_em') }, agora);
   const agoraE = estadoMotivacao(aluno, dados, agora);
   if (agoraE.xp > antes.xp) linhas.push(`Ganhou ${agoraE.xp - antes.xp} XP e está no nível ${agoraE.nivel.n}`);
   const tinha = new Set(antes.medalhas.filter((m) => m.ganha).map((m) => m.id));

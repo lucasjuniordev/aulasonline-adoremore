@@ -8,11 +8,11 @@
 import { provasLiberadas } from './liberadas.js';
 import { avisarTurma } from './push.js';
 import { esc, json, ehProducao, hojeBR, quando, PRIMEIRO, utc } from './comum.js';
-import { INICIO_AULAS } from './calendario.js';
 import { MODULOS, NOMES_MODULOS, conteudoDo, exerciciosDo } from './conteudo.js';
 import { ico } from './icone.js';
 import { encontrosDo } from './encontros.js';
 import { diaDe, segundaDe } from './motivacao.js';
+const INICIO_AULAS = '2026-11-28'; // a tabela de treino não mostra semanas antes da primeira aula
 
 export const PAGINAS = { aulas: 'Aulas', provas: 'Provas', gravar: 'Gravar', conta: 'Eu' };
 export const FERRAMENTAS = { afinador: 'Afinador', teclado: 'Teclado e notas', metronomo: 'Metrônomo', troca: 'Troca de acordes', acordes: 'Acordes', braco: 'Notas no braço', notas: 'Notas', groove: 'Groove', confere: 'Confere o acorde', gravar: 'Gravador' };

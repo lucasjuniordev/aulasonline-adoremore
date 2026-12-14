@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/index.js';
 import { gerarLogins, senhaConfere, hashSenha, criarAcessos, corrigir } from '../src/aluno.js';
-import { sabadoDe, aulasAte, rotasAdminAlunos, mensagemAcesso } from '../src/admin-alunos.js';
+import { rotasAdminAlunos, mensagemAcesso } from '../src/admin-alunos.js';
 import { MODULOS, NOMES_MODULOS, exerciciosDo, provaDo, conteudoDo } from '../src/conteudo.js';
 import { liberarProvas, provasLiberadas } from '../src/liberadas.js';
 
@@ -179,51 +179,6 @@ test('domínios antigos mandam /aluno para o novo; arquivos da área do aluno s�
   assert.equal((await ir(env, `${PROD}/aluno/entrar`)).status, 200);
 });
 
-test('sábados das aulas e chamada no painel', async () => {
-  assert.equal(sabadoDe('2026-11-28'), '2026-11-28');
-  assert.equal(sabadoDe('2026-12-04'), '2026-11-28'); // sexta
-  assert.equal(sabadoDe('2026-11-29'), '2026-11-28'); // domingo
-  assert.deepEqual(aulasAte('2026-12-12'), ['2026-12-12', '2026-12-05', '2026-11-28']);
-  assert.deepEqual(aulasAte('2026-11-20'), ['2026-11-28']);
-
-  const env = ambiente();
-  await criarAcessos(env);
-  // o /admin/presenca só abre com o Access
-  assert.equal((await ir(env, 'https://aulasonline.adoremore.com.br/admin/presenca')).status, 404);
-  // daqui em diante, chama as rotas direto (o index.js já conferiu o Access)
-  const admin = (caminho, o = {}) => {
-    const url = new URL(`https://musica.lucasjrdev.com${caminho}`);
-    return rotasAdminAlunos(new Request(url, { method: o.dados ? 'POST' : 'GET', body: o.dados ? form(o.dados) : undefined, headers: { origin: url.origin, ...(o.json ? { accept: 'application/json' } : {}) } }), env, url);
-  };
-  const html = await (await admin('/admin/presenca?data=2026-11-28')).text();
-  assert.match(html, /Heitor Rafael Fernandes Almeida/);
-  assert.match(html, /Sem marcar/);
-  const heitor = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'heitor.almeida'").get().id;
-  let j = await (await admin('/admin/presenca', { dados: { aluno: heitor, data: '2026-11-28', status: 'presente' }, json: true })).json();
-  assert.deepEqual(j, { ok: true, status: 'presente' });
-  j = await (await admin('/admin/presenca', { dados: { aluno: heitor, data: '2026-11-27', status: 'presente' }, json: true })).json();
-  assert.equal(j.ok, false); // sexta-feira não é dia de aula
-  const r = await admin('/admin/presenca/resto', { dados: { data: '2026-11-28' } });
-  assert.match(decodeURIComponent(r.headers.get('location')), /2 faltas marcadas/);
-  assert.deepEqual(env.DB.db.prepare('SELECT status, count(*) n FROM presencas GROUP BY status ORDER BY status').all().map((x) => [x.status, x.n]), [['falta', 2], ['presente', 1]]);
-  // o aluno vê a presença dele
-  const { cookie } = await entrar(env, PROD, 'heitor.almeida', '61988887777');
-  assert.match(await (await ir(env, `${PROD}/aluno/conta`, { cookie })).text(), /<b class="num">1\/1<\/b><span>presença<\/span>/);
-  // trocar módulo e mensagem do acesso
-  await admin('/admin/alunos/modulo', { dados: { id: heitor, modulo: 'Guitarra' } });
-  const a = env.DB.db.prepare("SELECT a.*, i.nome, i.responsavel, i.whatsapp_de FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id WHERE a.id = ?").get(heitor);
-  assert.equal(a.modulo, 'Guitarra');
-  const msg = mensagemAcesso(a);
-  assert.match(msg, /^Olá, Mãe!/); // o WhatsApp é do responsável
-  assert.match(msg, /A área do aluno de Heitor/);
-  assert.match(msg, /\*Login:\* heitor\.almeida/);
-  assert.doesNotMatch(msg, /\p{Extended_Pictographic}/u);
-  // toda ferramenta de todo módulo tem nome na mensagem (antes saía "undefined" no violão e na bateria)
-  for (const modulo of NOMES_MODULOS) assert.doesNotMatch(mensagemAcesso({ ...a, modulo }), /undefined|como \./, modulo);
-  assert.match(mensagemAcesso({ ...a, senha_hash: 'x' }), /a que Heitor criou/); // falando com o responsável
-  assert.match(await (await admin('/admin/alunos')).text(), /heitor\.almeida/);
-});
-
 test('corrigir: pergunta em branco conta como errada', () => {
   const prova = provaDo('Teclado', 'teclado-p1');
   const f = new FormData();
@@ -233,7 +188,7 @@ test('corrigir: pergunta em branco conta como errada', () => {
   assert.equal(r.respostas[1], null);
 });
 
-test('aula de sábado: todo módulo tem a aula 1; abre o resumo para quem foi e o completo para quem faltou', async () => {
+test('aulas: todo módulo tem a aula 1; abre no resumo, com o completo a um toque', async () => {
   const { encontrosDo } = await import('../src/encontros.js');
   const { encontrosHTML } = await import('../src/aluno.js');
   for (const m of NOMES_MODULOS) {
@@ -243,22 +198,16 @@ test('aula de sábado: todo módulo tem a aula 1; abre o resumo para quem foi e 
     for (const i of a1.resumo) assert.ok(i.rotulo && i.destaque && i.texto && i.texto.length < 120, `${m}: insight curto (${i.rotulo})`);
     assert.doesNotMatch(JSON.stringify(a1.completo), /semínima|colcheia|semibreve/i, `${m}: figuras rítmicas não foram dadas`);
   }
-  const painel = (st) => {
-    const h = encontrosHTML('Violão', st ? { '2026-11-28': st } : {});
-    return { resumo: !/id="enc-aula-2026-11-28-r"[^>]*hidden/.test(h), completo: !/id="enc-aula-2026-11-28-c"[^>]*hidden/.test(h) };
-  };
-  assert.deepEqual(painel('presente'), { resumo: true, completo: false });
-  assert.deepEqual(painel('falta'), { resumo: false, completo: true });
-  assert.deepEqual(painel('justificada'), { resumo: false, completo: true });
-  assert.deepEqual(painel(null), { resumo: true, completo: false });
+  const h = encontrosHTML('Violão');
+  assert.ok(!/id="enc-aula-2026-11-28-r"[^>]*hidden/.test(h) && /id="enc-aula-2026-11-28-c"[^>]*hidden/.test(h), 'abre no resumo');
+  assert.doesNotMatch(h, /fui na aula|perdi a aula|Você não veio/i);
 
   const env = ambiente();
   await criarAcessos(env);
   const livia = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'livia.costa'").get().id;
-  env.DB.db.prepare("INSERT INTO presencas (aluno_id, data, status) VALUES (?, '2026-11-28', 'falta')").run(livia);
   const { cookie } = await entrar(env, PROD, 'livia.costa', '61999990000');
   const pag = await (await ir(env, `${PROD}/aluno`, { cookie })).text();
-  assert.match(pag, /Você não veio nesta aula/);
+  assert.ok(livia);
   assert.match(pag, /esquerda do grupo de 2 pretas/);
   assert.match(pag, /class="insight insight--/);
   assert.match(pag, /class="bloco bloco--/);
@@ -274,7 +223,7 @@ test('admin/conteudo: vê as páginas do aluno de qualquer módulo, com gabarito
   let h = await (await admin('/admin/conteudo?modulo=Teclado')).text();
   assert.match(h, /Modo revisão/);
   assert.match(h, /<h1>Teclado<\/h1>/);
-  assert.match(h, /Aulas de sábado/);
+  assert.match(h, /<h2 class="secao">Aulas <small>/);
   assert.match(h, /href="\/admin\/conteudo\/provas\?modulo=Teclado"/);
   assert.doesNotMatch(h, /href="\/aluno\/conta/); // sem a aba Eu
   assert.match(h, /class="exercicio" aria-pressed="false" disabled/);
@@ -285,56 +234,6 @@ test('admin/conteudo: vê as páginas do aluno de qualquer módulo, com gabarito
   assert.match(await (await admin('/admin/conteudo/gravar?modulo=Baixo')).text(), /<h1 class="titulo">Gravar<\/h1>/);
   assert.match(await (await admin('/admin/conteudo?modulo=Flauta')).text(), /<h1>Violão<\/h1>/); // módulo inválido cai no primeiro
   assert.equal(env.DB.db.prepare('SELECT count(*) n FROM progresso').get().n, 0);
-});
-
-test('calendário: sábados de 2026 e 2027, aula cancelada ou online, e o aviso para o aluno', async () => {
-  const { todosSabados, FIM_AULAS, proximaAula, ehSabadoDoCurso, mensagemAviso } = await import('../src/calendario.js');
-  const { proximaHTML } = await import('../src/aluno.js');
-  const sab = todosSabados();
-  assert.equal(sab[0], '2026-11-28');
-  assert.equal(sab.at(-1), FIM_AULAS);
-  assert.equal(sab.length, 57); // 5 sábados em 2026 + 52 em 2027
-  assert.ok(sab.every((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 6));
-  assert.ok(!ehSabadoDoCurso('2026-12-04') && !ehSabadoDoCurso('2028-01-01') && ehSabadoDoCurso('2027-06-12'));
-
-  const dias = { '2026-12-05': { tipo: 'cancelada', motivo: 'Evento na igreja' }, '2026-12-12': { tipo: 'online', link: 'https://meet.google.com/abc-defg-hij' } };
-  assert.deepEqual(proximaAula('2026-12-01', dias).proxima, '2026-12-12'); // pula a cancelada
-  let h = proximaHTML('2026-12-01', dias);
-  assert.match(h, /Sábado, 05\/12: não vai ter aula\./);
-  assert.match(h, /Evento na igreja/);
-  assert.match(h, /href="https:\/\/meet\.google\.com\/abc-defg-hij"/);
-  h = proximaHTML('2026-12-01', { '2026-12-05': { tipo: 'online', link: 'javascript:alert(1)' } });
-  assert.doesNotMatch(h, /javascript:/); // só link https
-  assert.doesNotMatch(mensagemAviso('2026-12-05', dias['2026-12-05']), /\p{Extended_Pictographic}/u);
-
-  // painel: marcar online, cancelar (apaga a chamada) e não deixar marcar presença em dia cancelado ou futuro
-  const env = ambiente();
-  await criarAcessos(env);
-  const admin = (caminho, dados, json = false) => {
-    const url = new URL(`https://musica.lucasjrdev.com${caminho}`);
-    return rotasAdminAlunos(new Request(url, { method: dados ? 'POST' : 'GET', body: dados ? form(dados) : undefined, headers: { origin: url.origin, ...(json ? { accept: 'application/json' } : {}) } }), env, url);
-  };
-  const heitor = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'heitor.almeida'").get().id;
-  await admin('/admin/presenca', { aluno: heitor, data: '2026-11-28', status: 'presente' }, true);
-  let r = await admin('/admin/aulas/dia', { data: '2026-11-28', tipo: 'cancelada', motivo: 'Teste' });
-  assert.match(decodeURIComponent(r.headers.get('location')), /aula cancelada/);
-  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM presencas').get().n, 0);
-  const j = await (await admin('/admin/presenca', { aluno: heitor, data: '2026-11-28', status: 'presente' }, true)).json();
-  assert.match(j.erro, /cancelada/);
-  assert.match(await (await admin('/admin/presenca?data=2026-11-28')).text(), /Sem chamada: a aula deste sábado foi cancelada/);
-  await admin('/admin/aulas/dia', { data: '2026-11-28', tipo: 'presencial' });
-  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM dias_aula').get().n, 0);
-  r = await admin('/admin/aulas/dia', { data: '2027-12-25', tipo: 'online', link: 'http://inseguro.example' });
-  assert.match(decodeURIComponent(r.headers.get('location')), /https:\/\//);
-  await admin('/admin/aulas/dia', { data: '2027-12-25', tipo: 'online', link: 'https://meet.google.com/xyz' });
-  assert.equal(env.DB.db.prepare("SELECT link FROM dias_aula WHERE data = '2027-12-25'").get().link, 'https://meet.google.com/xyz');
-  const futura = await (await admin('/admin/presenca', { aluno: heitor, data: '2027-12-25', status: 'presente' }, true)).json();
-  assert.equal(futura.ok, false);
-  const pag = await (await admin('/admin/presenca?data=2027-12-25')).text();
-  assert.match(pag, /A chamada abre no dia da aula/);
-  assert.match(pag, /dezembro de 2027/);
-  assert.match(pag, /Avisar a turma no WhatsApp/);
-  assert.equal((await admin('/admin/aulas/dia', { data: '2026-12-04', tipo: 'cancelada' })).headers.get('location').includes('inv%C3%A1lido'), true); // sexta não
 });
 
 test('aula 1 com as palavras do professor e acordes nos exercícios', async () => {
@@ -407,20 +306,12 @@ test('professor: cadastro no admin, login com e-mail e telefone, e só a turma d
   assert.match(decodeURIComponent((await marcar('heitor.almeida', String(robsonId))).headers.get('location')), /heitor\.almeida agora é aluno de Robson/);
   await marcar('Lívia Martins Gomes Da Costa', String(robsonId));
   assert.match(decodeURIComponent((await marcar('heitor.almeida', '999')).headers.get('location')), /não existe mais/);
-  // chamada: vê Heitor e Lívia (marcados), não vê Maria (sem professor); sem os botões de mudar o sábado
-  const ch = await (await ir(env, `${PROD}/prof/presenca?data=2026-11-28`, { cookie: cookieProf })).text();
-  assert.match(ch, /Heitor Rafael/);
-  assert.match(ch, /Lívia Martins/);
-  assert.doesNotMatch(ch, /Maria fernanda/);
-  assert.doesNotMatch(ch, /Mudar este sábado/);
-  const maria = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'maria.costa'").get().id;
-  const heitor = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'heitor.almeida'").get().id;
-  let j = await (await ir(env, `${PROD}/prof/presenca`, { metodo: 'POST', dados: { aluno: maria, data: '2026-11-28', status: 'presente' }, cookie: cookieProf, json: true })).json();
-  assert.equal(j.ok, false);
-  j = await (await ir(env, `${PROD}/prof/presenca`, { metodo: 'POST', dados: { aluno: heitor, data: '2026-11-28', status: 'presente' }, cookie: cookieProf, json: true })).json();
-  assert.equal(j.ok, true);
-  await ir(env, `${PROD}/prof/presenca/resto`, { metodo: 'POST', dados: { data: '2026-11-28' }, cookie: cookieProf });
-  assert.equal(env.DB.db.prepare("SELECT count(*) n FROM presencas WHERE aluno_id = ?").get(maria).n, 0); // falta só para a turma dele
+  // turma: vê Heitor e Lívia (marcados), não vê Maria (sem professor)
+  const lista = await (await ir(env, `${PROD}/prof/alunos`, { cookie: cookieProf })).text();
+  assert.match(lista, /Heitor Rafael/);
+  assert.match(lista, /Lívia Martins/);
+  assert.doesNotMatch(lista, /Maria fernanda/);
+  assert.equal((await ir(env, `${PROD}/prof/presenca`, { cookie: cookieProf })).headers.get('location'), `${PROD}/prof/alunos`); // a chamada saiu
   // turma sem telefone
   const turma = await (await ir(env, `${PROD}/prof/alunos`, { cookie: cookieProf })).text();
   assert.match(turma, /heitor\.almeida/);
@@ -502,7 +393,7 @@ test('sugestões no modo revisão e professor que revisa todos os instrumentos',
   assert.equal((await ir(env, `${ADMIN}/admin/sugestoes`)).status, 404);
 });
 
-test('histórico: aulas abertas, exercícios, presença e linha do tempo', async () => {
+test('histórico: aulas abertas, exercícios e linha do tempo', async () => {
   const env = ambiente();
   await criarAcessos(env);
   const { cookie } = await entrar(env, PROD, 'heitor.almeida', '61988887777');
@@ -520,10 +411,9 @@ test('histórico: aulas abertas, exercícios, presença e linha do tempo', async
 
   // histórico do aluno em /aluno/conta: resumo, linha do tempo, recordes, provas e presença
   const heitor = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'heitor.almeida'").get().id;
-  env.DB.db.prepare("INSERT INTO presencas (aluno_id, data, status) VALUES (?, '2026-11-28', 'presente')").run(heitor);
   await ir(env, `${PROD}/aluno/progresso`, { metodo: 'POST', dados: { item: 'violao-1-postura', feito: '1' }, cookie, json: true });
   const conta = await (await ir(env, `${PROD}/aluno/conta`, { cookie })).text();
-  for (const t of ['Linha do tempo', 'Abriu o resumo da <b>aula 1</b>', '(2 vezes)', 'Fez o exercício <b>Postura</b>', 'Aula de 28/11: <b>Presente</b>', '/historico.css', 'Trocar a senha']) assert.ok(conta.includes(t), t);
+  for (const t of ['Linha do tempo', 'Abriu o resumo da <b>aula 1</b>', '(2 vezes)', 'Fez o exercício <b>Postura</b>', '/historico.css', 'Trocar a senha']) assert.ok(conta.includes(t), t);
   for (const t of ['Recordes', 'XP', 'partidas', 'Missões']) assert.ok(!conta.includes(`<h3>${t}</h3>`) && !conta.includes(`<span>${t}</span>`), t);
   // o total conta as aulas de sábado que já aconteceram (hoje em diante entra a aula 2, de 05/12)
   const { encontrosDo } = await import('../src/encontros.js');
@@ -568,23 +458,18 @@ test('histórico: linha do tempo agrupa por dia em Brasília e marca recorde só
   assert.equal(h.resumo.diasAtivos, 2);
 });
 
-test('interesse em outras aulas e turmas online: formulário da página, API e painel', async () => {
+test('interesse nas Aulas Online: formulário da página, API e painel', async () => {
   const { validarInteresse, rotasAdminInteresses, mensagemInteresse, INSTRUMENTOS_ONLINE } = await import('../src/interesses.js');
   const f = (o) => { const x = new FormData(); for (const [k, v] of Object.entries(o)) for (const y of [].concat(v)) x.append(k, y); return x; };
-  const ok = { nome: 'Joana Lima', idade: '16', responsavel: 'marta lima', whatsapp: '(61) 98888-1111', area: ['Voz', 'Som'], autorizo: 'Sim' };
-  assert.deepEqual(validarInteresse(f(ok)).dados, { nome: 'Joana Lima', idade: 16, responsavel: 'Marta Lima', whatsapp: '(61) 98888-1111', areas: 'Voz,Som', instrumento_online: null, instrumento_fevereiro: null, obs: null });
-  // Menor de 18 precisa do responsável (como na inscrição); adulto não guarda responsável
+  const ok = { nome: 'Joana Lima', idade: '16', responsavel: 'marta lima', whatsapp: '(61) 98888-1111', area: 'Turma online', instrumento_online: 'Bateria', autorizo: 'Sim' };
+  assert.deepEqual(validarInteresse(f(ok)).dados, { nome: 'Joana Lima', idade: 16, responsavel: 'Marta Lima', whatsapp: '(61) 98888-1111', areas: 'Turma online', instrumento_online: 'Bateria', instrumento_fevereiro: null, obs: null });
+  // Menor de 18 precisa do responsável; adulto não guarda responsável
   assert.match(validarInteresse(f({ ...ok, responsavel: '' })).erro, /responsável/);
   assert.equal(validarInteresse(f({ ...ok, idade: '30' })).dados.responsavel, null);
-  assert.match(mensagemInteresse({ nome: 'Joana Lima', responsavel: 'Marta Lima', areas: 'Voz' }), /^Olá, Marta!.*interesse de Joana em aulas de voz/);
-  // Turma presencial de fevereiro: pede o instrumento
-  assert.match(validarInteresse(f({ ...ok, area: ['Fevereiro'] })).erro, /fevereiro/);
-  assert.deepEqual(validarInteresse(f({ ...ok, area: ['Fevereiro', 'Voz'], instrumento_fevereiro: 'Bateria' })).dados.instrumento_fevereiro, 'Bateria');
-  assert.equal(mensagemInteresse({ nome: 'Joana Lima', areas: 'Fevereiro', instrumento_fevereiro: 'Bateria' }), 'Olá, Joana! Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. Você deixou seu interesse em turma presencial de bateria em fevereiro no nosso site.');
+  assert.equal(mensagemInteresse({ nome: 'Joana Lima', responsavel: 'Marta Lima', areas: 'Turma online', instrumento_online: 'Bateria' }), 'Olá, Marta! Aqui é das Aulas Online, da AdoreMore. Vocês deixaram no nosso site o interesse de Joana em aulas online de bateria.');
   assert.match(validarInteresse(f({ ...ok, area: [] })).erro, /pelo menos uma/);
-  assert.match(validarInteresse(f({ ...ok, area: ['Dança'] })).erro, /pelo menos uma/);
-  assert.match(validarInteresse(f({ ...ok, area: ['Turma online'] })).erro, /turma online/);
-  assert.equal(validarInteresse(f({ ...ok, area: ['Turma online', 'Projeção'], instrumento_online: 'Teclado' })).dados.areas, 'Projeção,Turma online');
+  assert.match(validarInteresse(f({ ...ok, area: ['Voz'] })).erro, /pelo menos uma/); // as áreas da igreja saíram
+  assert.match(validarInteresse(f({ ...ok, instrumento_online: '' })).erro, /turma online/);
   assert.match(validarInteresse(f({ ...ok, whatsapp: '9999' })).erro, /DDD/);
   assert.match(validarInteresse(f({ ...ok, autorizo: '' })).erro, /autorizar/);
 
@@ -617,10 +502,8 @@ test('interesse em outras aulas e turmas online: formulário da página, API e p
   assert.match(h, /Joana Lima/);
   assert.match(h, /Pedro Souza/);
   assert.match(h, /aria-current="page">Interesses/);
-  assert.match(h, /<b class="num">1<\/b> Voz \(canto\)/);
-  assert.match(h, /Turma online em 2027: Violão/);
-  assert.doesNotMatch(await (await adm('/admin/interesses?area=Voz')).text(), /Pedro Souza/);
-  assert.equal(mensagemInteresse({ nome: 'Pedro Souza', areas: 'Voz,Turma online', instrumento_online: 'Violão' }), 'Olá, Pedro! Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. Você deixou seu interesse em aulas de voz e turma online de violão em 2027 no nosso site.');
+  assert.match(h, /Aulas Online: Violão/);
+  assert.doesNotMatch(h, /Igreja|fevereiro/i);
   const id = env.DB.db.prepare("SELECT id FROM interesses WHERE nome = 'Joana Lima'").get().id;
   let r = await adm('/admin/interesses/acao', { id, acao: 'chamado' });
   assert.match(decodeURIComponent(r.headers.get('location')), /Joana Lima marcado como chamado/);
@@ -776,18 +659,17 @@ test('gravações para o professor, resumo da semana no WhatsApp e alunos sumido
     provas: [{ prova: 'violao-p1', acertos: 8, total: 10, feita_em: '2026-11-28 16:00:00' }],
     progresso: [{ item: 'violao-1-postura', feito_em: '2026-10-01 10:00:00' }],
     vistas: [{ encontro: 'aula-2026-11-28', versao: 'resumo', ultima_em: '2026-11-28 23:00:00', primeira_em: '2026-11-28 23:00:00' }],
-    presencas: [{ data: '2026-11-28', status: 'presente' }],
   };
   const res = A.resumoSemana(heitorAluno, dados, agora);
   assert.match(res.texto, /^Oi, Mãe!/);
   assert.match(res.texto, /Resumo da semana de Heitor nas aulas de música \(23\/11 a 29\/11\)/);
   assert.match(res.texto, /Treinou em 2 dias/);
-  assert.match(res.texto, /Presença no sábado 28\/11: presente/);
+  assert.doesNotMatch(res.texto, /Presença/);
   assert.match(res.texto, /Fez a .*: 8\/10/);
   assert.match(res.texto, /Chegou na fase 1 de \d+ da trilha/);
   assert.match(res.texto, /Ganhou \d+ XP/);
   assert.doesNotMatch(res.texto, /exercício/); // o exercício foi em outubro
-  const vazio = A.resumoSemana({ ...heitorAluno, responsavel: null, whatsapp_de: null, idade: 30 }, { placares: [], partidas: [], provas: [], progresso: [], vistas: [], presencas: [] }, agora);
+  const vazio = A.resumoSemana({ ...heitorAluno, responsavel: null, whatsapp_de: null, idade: 30 }, { placares: [], partidas: [], provas: [], progresso: [], vistas: [] }, agora);
   assert.match(vazio.texto, /^Oi, Heitor!\nSeu resumo/);
   assert.match(vazio.texto, /você não entrou/);
 
@@ -1103,50 +985,7 @@ test('coordenação libera e recolhe provas; professor só vê o estado; lição
   assert.ok((await (await import('../src/treino.js')).provasDoAluno(env, { modulo: 'Violão', professor_id: null })).has('violao-p1'));
 });
 
-test('inscrições reabertas: até 40 vagas e até sexta, 11/12, 18h; o acesso sai na hora', async (t) => {
-  const { VAGAS, PRAZO } = await import('../src/index.js');
-  assert.equal(VAGAS, 40);
-  assert.equal(PRAZO.toISOString(), '2026-12-11T21:00:00.000Z');
-  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-05T12:00:00-03:00') });
-  const env = ambiente(); // 3 inscrições
-  // acesso privilegiado não ocupa vaga
-  env.DB.db.prepare("INSERT INTO inscricoes (nome, idade, whatsapp, igreja, instrumento1, tem_instrumento, experiencia, pagamento, autorizo) VALUES ('Parente Privilegiado', 50, '61900000000', 'Nenhuma igreja', 'Violão', 'Não', 'Nunca toquei', 'Acesso privilegiado', 'Sim')").run();
-  const inscricao = (nome, whats) => ({ nome, idade: '30', whatsapp: whats, igreja: 'Nenhuma igreja', instrumento1: 'Violão', tem_instrumento: 'Não', experiencia: 'Nunca toquei', pagamento: 'Sim, me comprometo', autorizo: 'Sim' });
-  let v = await (await ir(env, `${PROD}/api/vagas`)).json();
-  assert.deepEqual([v.aberta, v.restantes, v.vagas], [true, 37, 40]);
-  let r = await ir(env, `${PROD}/api/inscricao`, { metodo: 'POST', dados: inscricao('Joana Teste Nova', '61911110000') });
-  let j = await r.json();
-  assert.equal(j.ok, true);
-  assert.equal(j.login, 'joana.nova');
-  assert.equal(j.grupo, null);
-  assert.equal(env.DB.db.prepare("SELECT count(*) AS n FROM alunos WHERE login = 'joana.nova'").get().n, 1);
-  // a home mostra inscrições de hoje e a hora da última (sem nomes); isento não conta
-  v = await (await ir(env, `${PROD}/api/vagas`)).json();
-  assert.equal(v.restantes, 36);
-  assert.equal(v.hoje, 4);
-  assert.match(v.ultima, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-  assert.ok(!JSON.stringify(v).includes('Joana'));
-  // a nova aluna já entra com o nome completo e o WhatsApp
-  assert.equal((await entrar(env, PROD, 'Joana Teste Nova', '61911110000')).r.status, 303);
-  // enche até 40
-  for (let i = 0; i < 36; i++) DB_INSC(env, i);
-  v = await (await ir(env, `${PROD}/api/vagas`)).json();
-  assert.deepEqual([v.aberta, v.restantes, v.motivo], [false, 0, 'vagas']);
-  r = await ir(env, `${PROD}/api/inscricao`, { metodo: 'POST', dados: inscricao('Pedro Atrasado', '61922220000') });
-  j = await r.json();
-  assert.equal(r.status, 410);
-  assert.equal(j.encerrado, 'vagas');
-  assert.equal(env.DB.db.prepare("SELECT count(*) AS n FROM inscricoes WHERE pagamento <> 'Acesso privilegiado'").get().n, 40);
-  // depois do prazo
-  t.mock.timers.setTime(new Date('2026-12-11T18:00:01-03:00').getTime());
-  r = await ir(env, `${PROD}/api/inscricao`, { metodo: 'POST', dados: inscricao('Pedro Atrasado', '61922220000') });
-  assert.equal((await r.json()).encerrado, 'prazo');
-  v = await (await ir(env, `${PROD}/api/vagas`)).json();
-  assert.equal(v.motivo, 'prazo');
-});
-function DB_INSC(env, i) { env.DB.db.prepare(INSC).run(`Pessoa Numero${i} Teste`, 30, null, `(61) 9${String(10000000 + i)}`, 'Violão', null); }
-
-test('acesso privilegiado: a coordenação cria; fica fora da chamada e da turma do professor, mas entra na área do aluno', async () => {
+test('acesso privilegiado: a coordenação cria; fica fora da turma do professor, mas entra na área do aluno', async () => {
   const env = ambiente();
   const f = (o) => { const x = new FormData(); for (const [k, v] of Object.entries(o)) x.append(k, v); return x; };
   const adm = (caminho, dados) => { const u = new URL(`${PROD}${caminho}`); return rotasAdminAlunos(new Request(u, { method: dados ? 'POST' : 'GET', body: dados ? f(dados) : undefined, headers: { origin: u.origin } }), env, u); };
@@ -1159,13 +998,8 @@ test('acesso privilegiado: a coordenação cria; fica fora da chamada e da turma
   assert.equal(i.whatsapp, '(61) 99999-1111');
   // entra na área do aluno
   assert.equal((await entrar(env, PROD, 'Lidia Nunes Morais', '61999991111')).r.status, 303);
-  // aparece em Alunos com a etiqueta, mas não na chamada de Teclado
+  // aparece em Alunos com a etiqueta
   assert.match(await (await adm('/admin/alunos')).text(), /acesso privilegiado/);
-  const chamada = await (await adm('/admin/presenca?data=2026-11-28')).text();
-  assert.ok(chamada.includes('Lívia Martins') && !chamada.includes('Lidia Nunes'));
-  // não ocupa vaga
-  const v = await (await ir(env, `${PROD}/api/vagas`)).json();
-  assert.equal(v.restantes, 37);
 });
 
 test('primeiro acesso: entra com o WhatsApp, confirma o login com nome e guarda no próprio WhatsApp; irmãos no mesmo número escolhem quem entra', async () => {
@@ -1237,9 +1071,6 @@ test('professor com todos os instrumentos só mexe nos alunos marcados; lição 
   const turma = await (await ir(env, `${PROD}/prof/alunos`, { cookie: cRob })).text();
   assert.match(turma, /Pedro Lima Souza/);
   assert.doesNotMatch(turma, /Heitor Rafael|Lívia|Maria fernanda/);
-  const ch = await (await ir(env, `${PROD}/prof/presenca?data=2026-11-28`, { cookie: cRob })).text();
-  assert.match(ch, /Pedro Lima Souza/);
-  assert.doesNotMatch(ch, /Heitor Rafael/);
   assert.equal((await ir(env, `${PROD}/prof/alunos/historico?id=${id('heitor.almeida')}`, { cookie: cRob })).status, 303);
 
   // lição do Robson: só para os alunos dele; rascunho e agendada não aparecem; a prova vem quando a lição começa
@@ -1330,11 +1161,11 @@ test('insights: grupos, mensagem do grupo principal e regras de envio', async ()
   assert.deepEqual(novo.grupos, ['sem_acesso']);
   assert.match(novo.mensagem, /\*Login:\* ana\.souza/);
   assert.ok(novo.pode_mandar);
-  // entrou há 2 dias, não treinou, faltou no sábado e tem prova liberada: a prova vem primeiro
+  // entrou há 2 dias, não treinou, tem prova liberada: a prova vem primeiro
   const ativo = { ...base, id: 2, acesso_criado_em: '2026-11-21 10:00:00', ultimo_acesso: '2026-12-01 20:00:00' };
-  const dados = { presencas: [{ data: '2026-11-28', status: 'falta' }], provas: [], atividade: [] };
-  const x = insightDo(ativo, dados, { agora, ultimaAula: '2026-11-28', liberadas: new Set(['violao-p1']) });
-  assert.deepEqual(x.grupos, ['prova', 'faltou', 'sem_treino']);
+  const dados = { provas: [], atividade: [] };
+  const x = insightDo(ativo, dados, { agora, liberadas: new Set(['violao-p1']) });
+  assert.deepEqual(x.grupos, ['prova', 'sem_treino']);
   assert.match(x.mensagem, /liberada para você[\s\S]*\/aluno\/provas/);
   // destaque: 40 minutos de treino na semana; e mensagem mandada há 2 dias bloqueia o bot
   const ok = insightDo(ativo, { atividade: [{ dia: '2026-12-02', tipo: 'treino', item: 'foco', segundos: 2400, vezes: 1 }] }, { agora, ultimoDisparo: { feito_em: '2026-12-01 12:00:00', grupo: 'sumido', canal: 'manual' } });
@@ -1366,11 +1197,10 @@ test('insights: grupos, mensagem do grupo principal e regras de envio', async ()
   assert.doesNotMatch(h, /Já recebeu/); // o que não pode mandar fica fora de "prontos"
   assert.match(paginaInsights(lista, { url: new URL('https://x/admin/insights?ver=todos'), agora }), /Abrir mesmo assim/);
 
-  // fila do WhatsApp: com push ligado, o que o push cobre fica fora; falta e sem acesso continuam
-  assert.equal(insightDo(ativo, dados, { agora, ultimaAula: '2026-11-28', liberadas: new Set(['violao-p1']) }).fila.grupo, 'prova'); // sem push: tudo pelo WhatsApp
-  const comPush = insightDo(ativo, dados, { agora, ultimaAula: '2026-11-28', liberadas: new Set(['violao-p1']), push: true });
-  assert.equal(comPush.fila.grupo, 'faltou');
-  assert.match(comPush.fila.mensagem, /Sentimos sua falta/);
+  // fila do WhatsApp: com push ligado, o que o push cobre fica fora; sem acesso continua
+  assert.equal(insightDo(ativo, dados, { agora, liberadas: new Set(['violao-p1']) }).fila.grupo, 'prova'); // sem push: tudo pelo WhatsApp
+  const comPush = insightDo(ativo, dados, { agora, liberadas: new Set(['violao-p1']), push: true });
+  assert.equal(comPush.fila, null);
   assert.equal(comPush.principal, 'prova');
   assert.equal(insightDo(ativo, {}, { agora, push: true }).fila, null); // só sem_treino: o push cobre
   // sumiu: push primeiro; WhatsApp se continuar sumido 3 dias depois do push

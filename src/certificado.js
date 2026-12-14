@@ -106,10 +106,10 @@ h1 { font-family: var(--font-display); font-size: 46pt; line-height: 1; letter-s
       <h1>Certificado</h1>
       <p class="sobre">Certificamos que</p>
       <p class="nome">${esc(aluno.nome)}</p>
-      <p class="texto">concluiu o <b>módulo de ${esc(aluno.modulo)}</b> das aulas de música da Igreja Metodista em Ceilândia Norte${detalhe ? `, com ${esc(detalhe)}` : ''}.</p>
-      <p class="data">Ceilândia, ${esc(fmtLongo.format(quando))}</p>
+      <p class="texto">concluiu o <b>módulo de ${esc(aluno.modulo)}</b> das Aulas Online da AdoreMore${detalhe ? `, com ${esc(detalhe)}` : ''}.</p>
+      <p class="data">${esc(fmtLongo.format(quando))}</p>
     </div>
-    <div class="assinaturas"><div>Coordenação das aulas de música</div><div>Professor de ${esc(aluno.modulo)}</div></div>
+    <div class="assinaturas"><div>Coordenação das Aulas Online</div><div>Professor de ${esc(aluno.modulo)}</div></div>
   </div>
   <p class="codigo">Código ${esc(codigo)}</p>
 </article></div>

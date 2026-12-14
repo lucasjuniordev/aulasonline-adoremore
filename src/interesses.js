@@ -1,12 +1,11 @@
-// Interesse na turma presencial de fevereiro, em outras aulas (voz, som, projeção) e nas turmas online de 2027.
+// Interesse nas Aulas Online: quem quer ser avisado quando as assinaturas abrirem.
 // O formulário "Avise-me" fica em /aulas#avise e grava por POST /api/interesse.
-// A coordenação vê em /admin/interesses, filtra por área e chama no WhatsApp.
+// A coordenação vê em /admin/interesses e chama no WhatsApp.
 import { ehProducao, esc, json, quando, dataBR, wa, foneBR, PRIMEIRO, nomeBonito } from './comum.js';
 import { pagina } from './admin-alunos.js';
 
-export const AREAS = ['Fevereiro', 'Voz', 'Som', 'Projeção', 'Turma online'];
-const NOMES_AREA = { Fevereiro: 'Turma presencial de fevereiro', Voz: 'Voz (canto)', Som: 'Som (mesa de som)', Projeção: 'Projeção (telão e letras)', 'Turma online': 'Turma online em 2027' };
-export const INSTRUMENTOS_FEVEREIRO = ['Violão', 'Guitarra', 'Baixo', 'Teclado', 'Bateria', 'Ainda não sei'];
+export const AREAS = ['Turma online'];
+const NOMES_AREA = { 'Turma online': 'Aulas Online' };
 export const INSTRUMENTOS_ONLINE = ['Violão', 'Guitarra', 'Baixo', 'Teclado', 'Bateria', 'Voz', 'Ainda não sei'];
 
 const html = (body) => new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
@@ -28,13 +27,8 @@ export function validarInteresse(form) {
     instrumento = t('instrumento_online');
     if (!INSTRUMENTOS_ONLINE.includes(instrumento)) return { erro: 'Diga o que você quer aprender na turma online.' };
   }
-  let fevereiro = null;
-  if (areas.includes('Fevereiro')) {
-    fevereiro = t('instrumento_fevereiro');
-    if (!INSTRUMENTOS_FEVEREIRO.includes(fevereiro)) return { erro: 'Diga qual instrumento você quer na turma de fevereiro.' };
-  }
   if (t('autorizo') !== 'Sim') return { erro: 'É preciso autorizar o uso dos dados.' };
-  return { dados: { nome, idade, responsavel: idade < 18 ? responsavel : null, whatsapp, areas: AREAS.filter((a) => areas.includes(a)).join(','), instrumento_online: instrumento, instrumento_fevereiro: fevereiro, obs: obs || null } };
+  return { dados: { nome, idade, responsavel: idade < 18 ? responsavel : null, whatsapp, areas: AREAS.filter((a) => areas.includes(a)).join(','), instrumento_online: instrumento, instrumento_fevereiro: null, obs: obs || null } };
 }
 
 export async function salvarInteresse(req, env) {
@@ -67,19 +61,18 @@ export async function salvarInteresse(req, env) {
 // ---------- Painel ----------
 const listaDe = (s) => String(s || '').split(',').filter(Boolean);
 const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l.at(-1)}` : l[0] || '');
-const DO_QUE = { Fevereiro: 'turma presencial de fevereiro', Voz: 'aulas de voz', Som: 'aulas de som', Projeção: 'aulas de projeção', 'Turma online': 'turma online em 2027' };
+const DO_QUE = { 'Turma online': 'aulas online de música' };
 
 export function mensagemInteresse(i) {
-  const oque = juntar(listaDe(i.areas).map((a) => (a === 'Turma online' && i.instrumento_online && i.instrumento_online !== 'Ainda não sei' ? `turma online de ${i.instrumento_online.toLowerCase()} em 2027`
-    : a === 'Fevereiro' && i.instrumento_fevereiro && i.instrumento_fevereiro !== 'Ainda não sei' ? `turma presencial de ${i.instrumento_fevereiro.toLowerCase()} em fevereiro` : DO_QUE[a])));
-  if (i.responsavel) return `Olá, ${PRIMEIRO(i.responsavel)}! Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. Vocês deixaram no nosso site o interesse de ${PRIMEIRO(i.nome)} em ${oque}.`;
-  return `Olá, ${PRIMEIRO(i.nome)}! Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. Você deixou seu interesse em ${oque} no nosso site.`;
+  const oque = juntar(listaDe(i.areas).map((a) => (a === 'Turma online' && i.instrumento_online && i.instrumento_online !== 'Ainda não sei' ? `aulas online de ${i.instrumento_online.toLowerCase()}` : DO_QUE[a] || a)));
+  if (i.responsavel) return `Olá, ${PRIMEIRO(i.responsavel)}! Aqui é das Aulas Online, da AdoreMore. Vocês deixaram no nosso site o interesse de ${PRIMEIRO(i.nome)} em ${oque}.`;
+  return `Olá, ${PRIMEIRO(i.nome)}! Aqui é das Aulas Online, da AdoreMore. Você deixou seu interesse em ${oque} no nosso site.`;
 }
 
 const cartao = (i, agora) => `<article class="card interesse${i.contatado_em ? ' interesse--feito' : ''}">
   <div class="sugestao__topo"><b>${esc(i.nome)}</b>${i.contatado_em ? '<span class="selo">Chamado</span>' : '<span class="selo selo--aberta">Novo</span>'}</div>
   <p class="meta"><span class="num">${esc(i.idade)} anos</span>${i.responsavel ? `, responsável: ${esc(i.responsavel)}` : ''}, ${esc(foneBR(i.whatsapp))}</p>
-  <p class="interesse__areas">${listaDe(i.areas).map((a) => `<span class="tag">${esc(NOMES_AREA[a] || a)}${a === 'Turma online' && i.instrumento_online ? `: ${esc(i.instrumento_online)}` : ''}${a === 'Fevereiro' && i.instrumento_fevereiro ? `: ${esc(i.instrumento_fevereiro)}` : ''}</span>`).join(' ')}</p>
+  <p class="interesse__areas">${listaDe(i.areas).map((a) => `<span class="tag">${esc(NOMES_AREA[a] || a)}${a === 'Turma online' && i.instrumento_online ? `: ${esc(i.instrumento_online)}` : ''}</span>`).join(' ')}</p>
   ${i.obs ? `<p class="sugestao__texto">${esc(i.obs)}</p>` : ''}
   <p class="meta"><time title="${esc(dataBR(i.criado_em))}">${esc(quando(i.criado_em, agora))}</time>${i.contatado_em ? `, chamado ${esc(quando(i.contatado_em, agora))}` : ''}</p>
   <div class="acoes">
@@ -95,7 +88,7 @@ export function paginaInteresses(lista, { url, agora = new Date() } = {}) {
   const conta = (a) => lista.filter((i) => listaDe(i.areas).includes(a)).length;
   const mostrar = area ? lista.filter((i) => listaDe(i.areas).includes(area)) : lista;
   const chip = (a, rotulo, n) => `<a class="chip" href="/admin/interesses${a ? `?area=${encodeURIComponent(a)}` : ''}"${a === area ? ' aria-current="date"' : ''}><b class="num">${n}</b> ${esc(rotulo)}</a>`;
-  return pagina('Interesses', 'interesses', `<header><div><h1>Interesses</h1><p>Quem quer a turma presencial de fevereiro, aulas de voz, som ou projeção, ou a turma online de 2027. Vem do formulário da página Outras aulas.</p></div></header>
+  return pagina('Interesses', 'interesses', `<header><div><h1>Interesses</h1><p>Quem pediu para ser avisado quando as assinaturas abrirem. Vem do formulário Avise-me da página Aulas.</p></div></header>
 ${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}
 <div class="chips">${chip('', 'todos', lista.length)}${AREAS.map((a) => chip(a, NOMES_AREA[a], conta(a))).join('')}</div>
 <div class="lista">${mostrar.map((i) => cartao(i, agora)).join('') || '<p class="vazio">Ninguém deixou interesse ainda. O formulário fica na página <a href="/aulas#avise">Aulas</a> do site.</p>'}</div>`,

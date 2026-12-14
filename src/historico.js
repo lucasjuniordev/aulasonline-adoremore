@@ -105,7 +105,6 @@ export function recordesDe(placares) {
 
 // ---------- Montar o histórico ----------
 const diaHora = (iso) => `${iso} 19:00:00`; // 16h em Brasília: a hora da aula, para ordenar a presença no dia certo
-const STATUS = { presente: 'Presente', falta: 'Falta', justificada: 'Falta justificada' };
 const VERSAO = { resumo: 'o resumo', completo: 'o conteúdo completo' };
 
 function nomes() {
@@ -120,15 +119,14 @@ function nomes() {
 }
 let NOMES = null;
 
-// dados: { presencas, vistas, progresso, provas, partidas, placares } como vêm do banco.
+// dados: { vistas, progresso, provas, partidas, placares } como vêm do banco.
 export function montarHistorico(aluno, dados, agora = new Date()) {
   NOMES ||= nomes();
-  const { presencas = [], vistas = [], progresso = [], provas = [], partidas = [], placares = [] } = dados;
+  const { vistas = [], progresso = [], provas = [], partidas = [], placares = [] } = dados;
   // O nome do jogo no módulo do aluno (o mesmo id pode ter outro nome em outro instrumento).
   const doModulo = { ...antigosDe(aluno.modulo), ...catalogoJogos(aluno.modulo) };
   const defDe = (jogo) => doModulo[jogo] || TODOS_JOGOS[jogo];
   const eventos = [];
-  for (const p of presencas) eventos.push({ em: diaHora(p.data), tipo: `presenca presenca--${p.status}`, texto: `Aula de ${p.data.slice(8, 10)}/${p.data.slice(5, 7)}: <b>${STATUS[p.status] || esc(p.status)}</b>` });
   for (const v of vistas) {
     const e = NOMES.en[v.encontro];
     eventos.push({ em: v.primeira_em, tipo: 'aula', texto: `Abriu ${VERSAO[v.versao] || 'a aula'} da <b>${e ? `aula ${e.numero}` : esc(v.encontro)}</b>${e ? `: ${esc(e.titulo)}` : ''}${v.vezes > 1 ? ` <small>(${v.vezes} vezes)</small>` : ''}` });
@@ -157,16 +155,13 @@ export function montarHistorico(aluno, dados, agora = new Date()) {
   for (const p of provas) melhoresProva[p.prova] = Math.max(melhoresProva[p.prova] ?? 0, p.acertos / p.total);
   const notas = Object.values(melhoresProva);
   const jogos = resumoJogos(partidas, agora);
-  const dias = new Set(eventos.filter((e) => !e.tipo.startsWith('presenca')).map((e) => diaBR(e.em)));
+  const dias = new Set(eventos.map((e) => diaBR(e.em)));
   const recordes = recordesDe(placares);
   return {
     eventos,
-    presencas: [...presencas].sort((a, b) => b.data.localeCompare(a.data)),
     provas: [...provas].sort((a, b) => b.feita_em.localeCompare(a.feita_em)).map((p) => ({ ...p, nome: NOMES.pr[p.prova] || p.prova })),
     recordes: Object.entries(recordes).map(([jogo, r]) => ({ jogo, ...r, def: defDe(jogo) })).sort((a, b) => b.ultima.localeCompare(a.ultima)),
     resumo: {
-      presentes: presencas.filter((p) => p.status === 'presente').length,
-      chamadas: presencas.length,
       aulasLidas: encontros.filter((e) => lidas.has(e.id)).length,
       aulas: encontros.length,
       exercicios: progresso.filter((p) => idsEx.has(p.item)).length,
@@ -184,15 +179,14 @@ export function montarHistorico(aluno, dados, agora = new Date()) {
 // Lê do banco tudo o que entra no histórico de um aluno.
 export async function carregarHistorico(env, alunoId) {
   const q = async (sql) => (await env.DB.prepare(sql).bind(alunoId).all()).results;
-  const [presencas, vistas, progresso, provas, partidas, placares] = await Promise.all([
-    q('SELECT data, status FROM presencas WHERE aluno_id = ?'),
+  const [vistas, progresso, provas, partidas, placares] = await Promise.all([
     q('SELECT encontro, versao, vezes, primeira_em, ultima_em FROM aulas_vistas WHERE aluno_id = ?'),
     q('SELECT item, feito_em FROM progresso WHERE aluno_id = ?'),
     q('SELECT prova, acertos, total, feita_em FROM provas WHERE aluno_id = ?'),
     q('SELECT id, fase, acertos, total, xp, concluida, feita_em FROM jogos_partidas WHERE aluno_id = ?'),
     q('SELECT id, jogo, valor, total, erros, estrelas, feita_em FROM placares WHERE aluno_id = ?'),
   ]);
-  return { presencas, vistas, progresso, provas, partidas, placares };
+  return { vistas, progresso, provas, partidas, placares };
 }
 
 // ---------- HTML ----------
@@ -200,7 +194,6 @@ const diaBR = (s) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'num
 const fmtDiaLongo = fmt({ weekday: 'long', day: '2-digit', month: '2-digit' });
 const fmtDiaCurto = fmt({ day: '2-digit', month: '2-digit', year: '2-digit' });
 const ICONES = {
-  presenca: '<path d="M8 3v3M16 3v3M4 8h16M5 5h14v15H5z"/><path d="m9 14 2 2 4-4"/>',
   aula: '<path d="M4 5h11a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3Z"/><path d="M18 8h2v13H7"/>',
   exercicio: '<circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   prova: '<path d="M9 4h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="m9 14 2 2 4-4"/>',
@@ -214,7 +207,6 @@ export function historicoHTML(h, { limite = 40, tudo = '' } = {}) {
   const r = h.resumo;
   const tile = (valor, rotulo, sub = '') => `<div class="hist-tile"><b class="num">${valor}</b><span>${rotulo}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const resumo = `<div class="hist-resumo">
-  ${tile(r.chamadas ? `${r.presentes}/${r.chamadas}` : '0', 'presença')}
   ${tile(r.aulas ? `${r.aulasLidas}/${r.aulas}` : '0', 'aulas lidas')}
   ${tile(`${r.exercicios}/${r.totalExercicios}`, 'exercícios')}
   ${tile(r.provas ? `${r.media}%` : '—', r.provas ? 'média nas provas' : 'provas', r.provas ? `em ${plural(r.provas, 'prova feita', 'provas feitas')}` : 'nenhuma feita ainda')}
@@ -223,9 +215,6 @@ export function historicoHTML(h, { limite = 40, tudo = '' } = {}) {
   const provas = h.provas.length ? `<ul class="hist-lista">${h.provas.map((p) => `<li><span>${esc(p.nome)}<small>${fmtDiaCurto.format(utc(p.feita_em))}, ${fmtHora.format(utc(p.feita_em))}</small></span><b class="num${p.acertos / p.total >= 0.7 ? ' hist-ok' : ''}">${p.acertos}/${p.total}</b></li>`).join('')}</ul>`
     : '<p class="dica">Nenhuma prova feita ainda.</p>';
 
-  const presencas = h.presencas.length ? `<ul class="hist-lista">${h.presencas.map((p) => `<li><span class="num">${p.data.split('-').reverse().join('/')}</span><span class="st st--${esc(p.status)}">${STATUS[p.status] || esc(p.status)}</span></li>`).join('')}</ul>`
-    : '<p class="dica">A presença aparece aqui depois que o professor marcar a chamada.</p>';
-
   const lista = limite ? h.eventos.slice(0, limite) : h.eventos;
   const grupos = [];
   for (const e of lista) {
@@ -233,7 +222,7 @@ export function historicoHTML(h, { limite = 40, tudo = '' } = {}) {
     if (grupos.at(-1)?.dia !== d) grupos.push({ dia: d, itens: [] });
     grupos.at(-1).itens.push(e);
   }
-  const hora = (e) => (e.tipo.startsWith('presenca') ? '16h' : fmtHora.format(utc(e.em)));
+  const hora = (e) => fmtHora.format(utc(e.em));
   const linha = grupos.length ? `<ol class="hist-tempo">${grupos.map((g) => `<li><h3>${fmtDiaLongo.format(utc(diaHora(g.dia)))}</h3><ul>${g.itens.map((e) => `<li class="hist-ev hist-ev--${e.tipo}">${icone(e.tipo)}<p>${e.texto}</p><time>${hora(e)}</time></li>`).join('')}</ul></li>`).join('')}</ol>
 ${limite && h.eventos.length > limite && tudo ? `<p><a class="hist-tudo" href="${esc(tudo)}">Ver as ${h.eventos.length} atividades</a></p>` : ''}`
     : '<p class="dica">Ainda não tem nada aqui. Abra a aula ou faça um exercício.</p>';
@@ -246,7 +235,6 @@ ${resumo}
   <section class="hist-cartao"><h3>Linha do tempo</h3>${linha}</section>
   <div>
     <section class="hist-cartao"><h3>Provas</h3>${provas}</section>
-    <section class="hist-cartao"><h3>Presença</h3>${presencas}</section>
   </div>
 </div>
 </section>`;

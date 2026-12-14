@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { validar, csv, wa, foneBR, pagamento, isentoAdmin, whatsappAdmin, confirmacao, dataBR, quando, painel } from '../src/index.js';
+import worker, { wa, dataBR, quando } from '../src/index.js';
 
 test('domínios antigos redirecionam tudo, menos /admin e /api; /admin sem login vai ao endereço com Access', async () => {
   const env = { ASSETS: { fetch: async () => new Response('site') } };
@@ -30,56 +30,6 @@ test('wrangler manda todas as rotas para o Worker (senão os redirecionamentos n
   assert.equal(cfg.assets.run_worker_first, true);
 });
 
-const base = {
-  nome: 'Ana', idade: '30', whatsapp: '(61) 99999-0000', igreja: 'Igreja Católica',
-  instrumento1: 'Violão', instrumento2: 'Bateria', tem_instrumento: 'Sim', experiencia: 'Nunca toquei',
-  pagamento: 'Lista de bolsa', autorizo: 'Sim',
-};
-const fd = (extra = {}) => {
-  const f = new FormData();
-  for (const [k, v] of Object.entries({ ...base, ...extra })) f.set(k, v);
-  return f;
-};
-
-test('aceita inscrição completa', () => {
-  const { erro, dados } = validar(fd());
-  assert.equal(erro, undefined);
-  assert.equal(dados.idade, 30);
-});
-
-test('menor sem responsável é recusado', () => {
-  assert.match(validar(fd({ idade: '12' })).erro, /responsável/);
-  assert.match(validar(fd({ idade: '12', responsavel: 'Mãe' })).erro, /de quem é o WhatsApp/);
-  assert.equal(validar(fd({ idade: '12', responsavel: 'Mãe', whatsapp_de: 'aluno' })).erro, undefined);
-  const adulto = validar(fd({ idade: '30', responsavel: 'Mãe', whatsapp_de: 'aluno' })).dados;
-  assert.equal(adulto.responsavel, '');
-  assert.equal(adulto.whatsapp_de, '');
-});
-
-test('instrumento inválido ou repetido é recusado', () => {
-  assert.ok(validar(fd({ instrumento1: 'Flauta' })).erro);
-  assert.ok(validar(fd({ instrumento2: 'Violão' })).erro);
-  assert.ok(validar(fd({ instrumento1: '', instrumento2: '' })).erro);
-});
-
-test('opção fora da lista e igreja "Outra" sem nome são recusadas', () => {
-  assert.ok(validar(fd({ pagamento: 'De graça' })).erro);
-  assert.ok(validar(fd({ igreja: 'Outra igreja evangélica' })).erro);
-  assert.equal(validar(fd({ igreja: 'Outra igreja evangélica', igreja_outra: 'Batista' })).erro, undefined);
-});
-
-test('csv neutraliza fórmulas e escapa separador', () => {
-  const out = csv([{ id: 1, nome: '=HYPERLINK("x")', obs: 'a;b' }]);
-  assert.ok(out.includes(`"'=HYPERLINK(""x"")"`));
-  assert.ok(out.includes('"a;b"'));
-});
-
-test('whatsapp precisa de DDD e no máximo 11 dígitos', () => {
-  assert.ok(validar(fd({ whatsapp: '99999-0000' })).erro);
-  assert.ok(validar(fd({ whatsapp: '(61) 99999-00001' })).erro);
-  assert.equal(validar(fd({ whatsapp: '+55 61 99999-0000' })).erro, undefined);
-  assert.equal(validar(fd({ whatsapp: '(61) 3333-0000' })).erro, undefined);
-});
 
 test('link do whatsapp põe o 55 e leva a mensagem', () => {
   assert.equal(wa('(61) 99999-0000'), 'https://wa.me/5561999990000');
@@ -96,121 +46,6 @@ test('datas saem no horário de Brasília', () => {
   assert.equal(quando('2026-11-20 15:00:00', agora), 'hoje, 12:00');
   assert.equal(quando('2026-11-19 22:17:00', agora), 'ontem, 19:17');
   assert.equal(quando('2026-11-10 12:00:00', agora), '10/11, 09:00');
-  assert.ok(csv([{ id: 1, criado_em: '2026-11-20 23:41:05', nome: 'Ana' }]).includes('20/11/2026 20:41'));
-});
-
-test('painel escapa os dados e tem whatsapp e excluir em cada inscrição', () => {
-  const html = painel([{ id: 7, criado_em: '2026-11-20 23:41:05', nome: '<b>Ana</b>', idade: 12, responsavel: 'Maria Souza', whatsapp_de: 'responsavel', whatsapp: '(61) 99999-0000', igreja: 'Igreja Católica', instrumento1: 'Violão', tem_instrumento: 'Sim', experiencia: 'Nunca toquei', pagamento: 'Lista de bolsa', autorizo: 'Sim' }], 'a@b.com');
-  assert.ok(!html.includes('<b>Ana</b>'));
-  assert.ok(html.includes('https://wa.me/5561999990000?text=Ol%C3%A1%2C%20Maria!'));
-  assert.ok(html.includes('name="id" value="7"'));
-  assert.ok(html.includes('menor'));
-});
-
-test('número aparece formatado no painel', () => {
-  assert.equal(foneBR('61988880000'), '(61) 98888-0000');
-  assert.equal(foneBR('+55 (61) 3333-0000'), '(61) 3333-0000');
-  assert.equal(foneBR('123'), '123');
-});
-
-const ana = { nome: 'Ana', idade: 20, whatsapp: '61999990000', igreja: 'Outra', instrumento1: 'Violão', tem_instrumento: 'Sim', experiencia: 'Nunca toquei', autorizo: 'Sim' };
-
-test('painel mostra as parcelas pagas e soma o recebido', () => {
-  const html = painel([
-    { ...ana, id: 1, criado_em: '2026-11-20 10:00:00', pagamento: 'Sim, me comprometo', pago1_em: '2026-11-21 23:10:00', pago2_em: '2026-12-20 12:00:00' },
-    { ...ana, id: 2, criado_em: '2026-11-20 10:00:00', pagamento: 'Sim, me comprometo' },
-    { ...ana, id: 3, criado_em: '2026-11-20 10:00:00', pagamento: 'Lista de bolsa' },
-  ], 'a@b.com');
-  assert.ok(html.includes('<small>R$</small> 100'));
-  assert.ok(html.includes('1<small>/2</small>'));
-  assert.ok(html.includes('icones.svg#certo"/></svg> 21/11')); // o certo é um ícone, não o caractere
-  assert.equal((html.match(/class="parcela" aria-pressed="true"/g) || []).length, 2);
-  assert.ok(html.includes('data-entrada="Bolsa"') && html.includes('data-entrada="Pendente"') && html.includes('data-entrada="Paga"'));
-  assert.ok(csv([{ id: 1, criado_em: '2026-11-20 10:00:00', pago1_em: '2026-11-21 23:10:00' }]).includes('21/11/2026 20:10'));
-});
-
-test('marcar e desmarcar parcela grava na coluna certa', async () => {
-  const calls = [];
-  const env = { DB: { prepare: (q) => ({ bind: (...a) => { calls.push([q, a]); return { first: async () => ({ pago_em: a[0] ? '2026-11-22 00:40:00' : null }) }; } }) } };
-  const origin = 'https://aulasonline.adoremore.com.br';
-  const pedido = (pago, origem = origin) => {
-    const f = new FormData(); f.set('id', '7'); f.set('parcela', '2'); f.set('pago', pago);
-    return new Request(origin + '/admin/pagamento', { method: 'POST', body: f, headers: { origin: origem, accept: 'application/json' } });
-  };
-  let r = await pagamento(pedido('1'), env, new URL(origin + '/admin/pagamento'));
-  assert.deepEqual(await r.json(), { ok: true, pago_em: '2026-11-22 00:40:00', pago_em_br: '21/11/2026 21:40' });
-  assert.match(calls[0][0], /SET pago2_em = /);
-  assert.deepEqual(calls[0][1], [1, 7]);
-  r = await pagamento(pedido('0'), env, new URL(origin + '/admin/pagamento'));
-  assert.equal((await r.json()).pago_em, null);
-  r = await pagamento(pedido('1', 'https://malicioso.com'), env, new URL(origin + '/admin/pagamento'));
-  assert.equal(r.status, 403);
-  assert.equal(calls.length, 2);
-});
-
-test('confirmação de pagamento: meses pagos, aula e instrumento', () => {
-  const heitor = { nome: 'Heitor Rafael', tem_instrumento: 'Sim' };
-  const m1 = confirmacao(heitor, 1);
-  assert.ok(m1.startsWith('Olá, Heitor!\nConfirmamos o pagamento da entrada (R$ 50) das aulas de música.'));
-  assert.ok(m1.includes('*Vaga confirmada:* 1º mês'));
-  assert.ok(!/[\u2600-\u27BF\uD800-\uDFFF]/.test(m1));
-  assert.ok(m1.includes('todo sábado, das 16h às 17h') && m1.includes('*Instrumento:* leve o seu, as aulas têm teoria e também prática.'));
-  assert.ok(confirmacao({ ...heitor, pago1_em: 'x' }, 2).includes('*Vaga confirmada:* 1º e 2º mês'));
-  assert.ok(confirmacao({ ...heitor, pago1_em: 'x', pago2_em: 'y' }, 3).includes('os 3 meses do plano'));
-  const bia = confirmacao({ nome: 'Bia Lima', responsavel: 'Maria Lima', whatsapp_de: 'responsavel', tem_instrumento: 'Não' }, 1);
-  assert.ok(bia.startsWith('Olá, Maria!') && bia.includes('aulas de música de Bia.') && bia.includes('Bia começa pela teoria'));
-  const html = painel([{ id: 1, criado_em: '2026-11-20 10:00:00', nome: 'Heitor Rafael', idade: 20, whatsapp: '61999990000', pagamento: 'Sim, me comprometo', pago1_em: '2026-11-21 23:10:00' }], 'a@b.com');
-  assert.ok(html.includes('Avisar Heitor: entrada paga'));
-  assert.ok(html.includes('https://wa.me/5561999990000?text=Ol%C3%A1%2C%20Heitor!%0AConfirmamos'));
-});
-
-
-test('menor: a mensagem fala com quem é dono do WhatsApp', () => {
-  const aline = { nome: 'Aline Souza', idade: 15, responsavel: 'Odete Souza', tem_instrumento: 'Sim' };
-  const propria = confirmacao({ ...aline, whatsapp_de: 'aluno' }, 1);
-  assert.ok(propria.startsWith('Olá, Aline!\nConfirmamos o pagamento da entrada (R$ 50) das aulas de música.\n'));
-  assert.ok(propria.includes('leve o seu') && !propria.includes('Odete'));
-  const resp = confirmacao({ ...aline, whatsapp_de: 'responsavel' }, 1);
-  assert.ok(resp.startsWith('Olá, Odete!') && resp.includes('de Aline.'));
-  const antiga = confirmacao(aline, 1);
-  assert.ok(antiga.startsWith('Olá!\n') && antiga.includes('de Aline.') && !antiga.includes('Odete'));
-  const html = painel([{ ...aline, id: 5, criado_em: '2026-11-22 10:00:00', whatsapp: '61999990000', pagamento: 'Sim, me comprometo', pago1_em: '2026-11-22 12:00:00' }], 'a@b.com');
-  assert.ok(html.includes('action="/admin/whatsapp-de"') && html.includes('não informado'));
-  assert.ok(html.includes('Avisar Aline: entrada paga'));
-});
-
-test('isento e acesso privilegiado não pagam parcelas; privilegiado não ocupa vaga; o formulário público não aceita nenhum dos dois', () => {
-  const base = { criado_em: '2026-11-30 18:00:00', idade: 60, whatsapp: '(61) 99999-2222', igreja: 'Igreja Metodista no Setor QI', instrumento1: 'Violão', tem_instrumento: 'Não', experiencia: 'Nunca toquei', autorizo: 'Sim' };
-  const html = painel([{ ...base, id: 1, nome: 'Nelson Nunes Morais', pagamento: 'Acesso privilegiado' }, { ...base, id: 3, nome: 'Bia Isenta', pagamento: 'Isento' }, { ...base, id: 2, nome: 'Outra Pessoa', pagamento: 'Sim, me comprometo' }], 'c@example.com');
-  assert.ok(html.includes('Acesso privilegiado: usa a área do aluno') && html.includes('Isento: vem às aulas'));
-  assert.ok(html.includes('2<small>/40</small>'), 'privilegiado fora das vagas, isento dentro');
-  assert.ok(html.includes('data-entrada="Isento"'));
-  assert.ok(html.includes('0<small>/1</small>'), 'só a outra pessoa entra em entradas pagas');
-  assert.equal((html.match(/<form method="post" action="\/admin\/pagamento"/g) || []).length, 3, 'só 3 parcelas, da outra pessoa');
-  const f = new FormData();
-  for (const [k, v] of Object.entries({ nome: 'Teste Isento', idade: '30', whatsapp: '61999990000', igreja: 'Nenhuma igreja', instrumento1: 'Violão', tem_instrumento: 'Não', experiencia: 'Nunca toquei', pagamento: 'Isento (família)', autorizo: 'Sim' })) f.set(k, v);
-  assert.ok(validar(f).erro || validar(f).erros, 'o público não pode se marcar como isento');
-});
-
-test('isentar e voltar a cobrar mudam a escolha de pagamento', async () => {
-  const calls = [];
-  const env = { DB: { prepare: (q) => ({ bind: (...a) => { calls.push([q, a]); return { first: async () => ({ nome: 'Nelson Nunes Morais' }) }; } }) } };
-  const origin = 'https://aulasonline.adoremore.com.br';
-  const pedido = (isento, origem = origin) => {
-    const f = new FormData(); f.set('id', '29'); f.set('isento', isento);
-    return new Request(origin + '/admin/isento', { method: 'POST', body: f, headers: { origin: origem } });
-  };
-  let r = await isentoAdmin(pedido('1'), env, new URL(origin + '/admin/isento'));
-  assert.equal(r.status, 303);
-  assert.deepEqual(calls[0][1], ['Isento', 29]);
-  assert.match(decodeURIComponent(r.headers.get('location')), /está isento das parcelas/);
-  r = await isentoAdmin(pedido('0'), env, new URL(origin + '/admin/isento'));
-  assert.deepEqual(calls[1][1], ['Sim, me comprometo', 29]);
-  r = await isentoAdmin(pedido('1', 'https://malicioso.com'), env, new URL(origin + '/admin/isento'));
-  assert.equal(r.status, 403);
-  assert.equal(calls.length, 2);
-  const html = painel([{ id: 3, criado_em: '2026-11-30 18:00:00', nome: 'Fulano', idade: 30, whatsapp: '61999990000', igreja: 'X', instrumento1: 'Violão', tem_instrumento: 'Não', experiencia: 'Nunca toquei', pagamento: 'Sim, me comprometo', autorizo: 'Sim' }], 'c@example.com');
-  assert.ok(html.includes('action="/admin/isento"') && html.includes('Isentar de pagamento'));
 });
 
 test('página que não existe: a 404 do site com status 404; endereço com maiúscula vai para minúsculas', async () => {
@@ -237,34 +72,3 @@ test('página que não existe: a 404 do site com status 404; endereço com maiú
   assert.equal(await img.text(), '');
 });
 
-test('coordenação corrige o WhatsApp de uma inscrição; sem senha própria, as sessões antigas caem', async () => {
-  const calls = [];
-  const env = { DB: { prepare: (q) => ({ bind: (...a) => { calls.push([q, a]); return { first: async () => ({ nome: 'Fulano' }), run: async () => ({}) }; } }) } };
-  const origin = 'https://aulasonline.adoremore.com.br';
-  const u = new URL(origin + '/admin/whatsapp');
-  const pedido = (num, origem = origin) => {
-    const f = new FormData(); f.set('id', '7'); f.set('whatsapp', num);
-    return new Request(u, { method: 'POST', body: f, headers: { origin: origem } });
-  };
-  let r = await whatsappAdmin(pedido('+55 (61) 98888-1234'), env, u);
-  assert.equal(r.status, 303);
-  assert.deepEqual(calls[0][1], ['61988881234', 7]);
-  assert.match(calls[1][0], /senha_versao = senha_versao \+ 1 .*senha_hash IS NULL/);
-  assert.match(decodeURIComponent(r.headers.get('location')), /agora é \(61\) 98888-1234.*#insc-7$/);
-  r = await whatsappAdmin(pedido('9888'), env, u);
-  assert.match(decodeURIComponent(r.headers.get('location')), /com DDD/);
-  r = await whatsappAdmin(pedido('61988881234', 'https://malicioso.com'), env, u);
-  assert.equal(r.status, 403);
-  r = await whatsappAdmin(pedido('61988881234', 'https://previa.example.workers.dev'), env, new URL('https://previa.example.workers.dev/admin/whatsapp'));
-  assert.match(decodeURIComponent(r.headers.get('location')), /Prévia: nada foi salvo/);
-  assert.equal(calls.length, 2, 'formato inválido, outra origem e prévia não gravam');
-  const html = painel([{ id: 7, criado_em: '2026-11-30 18:00:00', nome: 'Fulano', idade: 30, whatsapp: '61999990000', igreja: 'X', instrumento1: 'Violão', tem_instrumento: 'Não', experiencia: 'Nunca toquei', pagamento: 'Sim, me comprometo', autorizo: 'Sim' }], 'c@example.com');
-  assert.ok(html.includes('action="/admin/whatsapp"') && html.includes('value="(61) 99999-0000"'));
-});
-
-test('mensagem de inscrição: acesso privilegiado (fora da turma) não recebe o link do grupo da turma', { skip: !(await import('../src/index.js')).GRUPO_WHATSAPP }, () => {
-  const base = { criado_em: '2026-11-30 18:00:00', idade: 30, whatsapp: '61999990000', igreja: 'X', instrumento1: 'Violão', tem_instrumento: 'Não', experiencia: 'Nunca toquei', autorizo: 'Sim' };
-  const grupo = (pagamento) => painel([{ ...base, id: 1, nome: 'Fulano', pagamento }], 'c@example.com').split('chat.whatsapp.com').length - 1;
-  assert.ok(grupo('Sim, me comprometo') > grupo('Acesso privilegiado'));
-  assert.ok(grupo('Isento') > grupo('Acesso privilegiado')); // isento vem às aulas: recebe
-});

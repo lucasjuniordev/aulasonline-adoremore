@@ -1,13 +1,13 @@
 // Professores convidados.
 // - /admin/professores (coordenação, com o Access): cadastrar, escolher os instrumentos, voltar a senha, desativar, mandar o acesso.
 // - /prof (o professor): login com o e-mail e a senha (o telefone, até trocar). Vê só os alunos dos instrumentos dele:
-//   chamada, lista da turma (sem telefone) e o conteúdo em modo revisão. Não vê inscrições, pagamentos nem ofertas.
-import { ehProducao, PROD_HOST, utc, esc, PRIMEIRO, wa, foneBR, digitos, quando, naTurma, PRIVILEGIADO } from './comum.js';
+//   lista da turma (sem telefone), treino, lição de casa e o conteúdo em modo revisão.
+import { ehProducao, PROD_HOST, utc, esc, PRIMEIRO, wa, foneBR, digitos, quando, naTurma } from './comum.js';
 import { NOMES_MODULOS, MODULOS, exerciciosDo, conteudoDo } from './conteudo.js';
 import { liberarProvas } from './liberadas.js';
 import { avisarTurma } from './push.js';
 import { chave, b64u, deB64u, senhaConfere, hashSenha, layout } from './aluno.js';
-import { pagina, rotasPresenca, rotaConteudo, rotaHistorico } from './admin-alunos.js';
+import { pagina, rotaConteudo, rotaHistorico } from './admin-alunos.js';
 import { salvarSugestao, paginaMinhas } from './sugestoes.js';
 import { carregarAcompanhamento, sumido } from './acompanhamento.js';
 import { rotasTreinoEquipe } from './treino.js';
@@ -48,7 +48,7 @@ function paginaEntrar({ erro = '', email = '' } = {}) {
     corpo: `<section class="entrar">
   <img class="entrar__logo" src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore">
   <h1>Área do professor</h1>
-  <p class="lead">Aulas de música da Igreja Metodista em Ceilândia Norte</p>
+  <p class="lead">Aulas Online da AdoreMore</p>
   <form method="post" action="/prof/entrar" class="cartao form">
     ${erro ? `<p class="erro" role="alert">${esc(erro)}</p>` : ''}
     <label>E-mail<input name="email" type="email" value="${esc(email)}" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -62,12 +62,12 @@ function paginaEntrar({ erro = '', email = '' } = {}) {
 }
 
 function navProf(prof, atual) {
-  const itens = [['presenca', '/prof/presenca', 'Chamada'], ['alunos', '/prof/alunos', 'Alunos'], ['acompanhamento', '/prof/acompanhamento', 'Treino'], ['conteudo', '/prof/conteudo', 'Conteúdo'], ['conta', '/prof/conta', 'Conta']];
+  const itens = [['alunos', '/prof/alunos', 'Alunos'], ['acompanhamento', '/prof/acompanhamento', 'Treino'], ['conteudo', '/prof/conteudo', 'Conteúdo'], ['conta', '/prof/conta', 'Conta']];
   return `<div class="prof-topo"><p><b>${esc(prof.nome)}</b>, professor de ${esc(instrumentosDe(prof).join(', '))}${prof.todos ? '. Revisa o conteúdo de todos' : ''}</p></div>
-<nav class="adm-nav adm-nav--5" aria-label="Área do professor">${itens.map(([id, href, nome]) => `<a href="${href}"${id === atual ? ' aria-current="page"' : ''}>${nome}</a>`).join('')}</nav>`;
+<nav class="adm-nav adm-nav--4" aria-label="Área do professor">${itens.map(([id, href, nome]) => `<a href="${href}"${id === atual ? ' aria-current="page"' : ''}>${nome}</a>`).join('')}</nav>`;
 }
 
-// Turma do professor: nome, idade, login, presença, exercícios e XP dos jogos. Sem telefone.
+// Turma do professor: nome, idade, login, exercícios e XP. Sem telefone.
 function paginaTurma(prof, alunos, { progresso = [], xp = {}, acomp = {}, agora = new Date() } = {}) {
   const sumiu = Object.fromEntries(alunos.map((a) => [a.id, sumido(a, acomp[a.id], agora)]).filter(([, x]) => x));
   const linha = (a) => {
@@ -76,7 +76,6 @@ function paginaTurma(prof, alunos, { progresso = [], xp = {}, acomp = {}, agora 
     return `<article class="card">
   <div><h3>${esc(a.nome)}</h3><p class="meta"><span class="num">${esc(a.idade)} anos</span>${Number(a.idade) < 18 ? ' <span class="tag">menor</span>' : ''}${sumiu[a.id] && !sumiu[a.id].nunca ? ` <span class="tag tag--sumido">sumido há ${sumiu[a.id].dias} dias</span>` : ''}, login <b>${esc(a.login)}</b></p></div>
   <dl class="info">
-    <div><dt>Presença</dt><dd class="num">${a.presentes || 0}/${a.chamadas || 0}</dd></div>
     <div><dt>Exercícios</dt><dd class="num">${feitos}/${ids.size}</dd></div>
     <div><dt>Jogos</dt><dd class="num">${xp[a.id] ? `${xp[a.id]} XP` : '0 XP'}</dd></div>
   </dl>
@@ -94,7 +93,7 @@ function paginaTurma(prof, alunos, { progresso = [], xp = {}, acomp = {}, agora 
 function paginaConta(prof, aviso = '') {
   const primeira = !prof.senha_hash;
   return pagina('Conta', 'conta', `<header><div><h1>${esc(prof.nome)}</h1><p>Login ${esc(prof.email)}</p></div></header>
-${aviso ? `<p class="aviso" role="status">${esc(aviso)}${aviso === 'Senha trocada.' ? ' <a href="/prof/presenca">Ir para a chamada</a>' : ''}</p>` : ''}
+${aviso ? `<p class="aviso" role="status">${esc(aviso)}${aviso === 'Senha trocada.' ? ' <a href="/prof/alunos">Ir para os alunos</a>' : ''}</p>` : ''}
 <section class="card" style="max-width:520px">
   <h2>${primeira ? 'Crie a sua senha' : 'Trocar a senha'}</h2>
   ${primeira ? '<p class="meta">Antes de continuar: a sua conta vê os dados dos alunos, inclusive de menores, então a senha não pode ser o telefone. Crie uma senha só sua.</p>' : ''}
@@ -137,7 +136,7 @@ export async function rotasProfessor(req, env, url) {
 
   // A conta do professor vê dados dos alunos (inclusive menores): no 1º acesso, ele cria uma senha antes de tudo.
   if (!prof.senha_hash && prod && !['/prof/conta', '/prof/senha'].includes(p)) return Response.redirect(`${url.origin}/prof/conta`, 303);
-  if (p === '/prof') return Response.redirect(`${url.origin}/prof/presenca`, 303);
+  if (p === '/prof') return Response.redirect(`${url.origin}/prof/alunos`, 303);
   // Acompanhamento do treino e lição de casa, só dos instrumentos do professor.
   const treino = await rotasTreinoEquipe(req, env, url, {
     base: '/prof', autor: prof.nome, modulos: mods, professorId: prof.id,
@@ -146,7 +145,6 @@ export async function rotasProfessor(req, env, url) {
     pagina: (titulo, aba, corpo) => html(pagina(titulo, aba, corpo, '', navProf(prof, 'acompanhamento'))),
   });
   if (treino) return treino;
-  if (p === '/prof/presenca' || p === '/prof/presenca/resto') return (await rotasPresenca(req, env, url, { base: '/prof', permitido, nav: navProf(prof, 'presenca') })) ?? new Response('Não encontrado.', { status: 404 });
   const modsConteudo = prof.todos ? NOMES_MODULOS : mods; // quem ajuda a revisar vê o conteúdo de todos
   // Prova liberada pelo professor aparece só para os alunos dele (das turmas dele).
   if (p === '/prof/conteudo/liberar' && post) {
@@ -167,7 +165,7 @@ export async function rotasProfessor(req, env, url) {
     if (!modsConteudo.length) return html(pagina('Conteúdo', 'conteudo', '<p class="vazio">A coordenação ainda não escolheu os seus instrumentos.</p>', '', navProf(prof, 'conteudo')));
     const q = url.searchParams.get('modulo');
     const podeLiberar = mods.includes(modsConteudo.includes(q) ? q : modsConteudo[0]);
-    return rotaConteudo(env, url, { base: '/prof/conteudo', voltar: '/prof/presenca', modulos: modsConteudo, sugerir: '/prof/sugestoes/nova', minhas: '/prof/sugestoes', podeLiberar, profId: prof.id });
+    return rotaConteudo(env, url, { base: '/prof/conteudo', voltar: '/prof/alunos', modulos: modsConteudo, sugerir: '/prof/sugestoes/nova', minhas: '/prof/sugestoes', podeLiberar, profId: prof.id });
   }
   if (p === '/prof/sugestoes/nova' && post) return salvarSugestao(req, env, url, { autor: prof.nome, professorId: prof.id, modulosPermitidos: modsConteudo });
   if (p === '/prof/sugestoes') {
@@ -176,9 +174,7 @@ export async function rotasProfessor(req, env, url) {
   }
   if (p === '/prof/alunos/historico') return rotaHistorico(env, url, { base: '/prof/alunos', permitido, nav: navProf(prof, 'alunos') });
   if (p === '/prof/alunos') {
-    const { results } = await env.DB.prepare(`SELECT a.id, a.login, a.modulo, a.professor_id, a.ultimo_acesso, a.criado_em, i.nome, i.idade, i.pagamento,
-      (SELECT count(*) FROM presencas x WHERE x.aluno_id = a.id AND x.status = 'presente') AS presentes,
-      (SELECT count(*) FROM presencas x WHERE x.aluno_id = a.id) AS chamadas
+    const { results } = await env.DB.prepare(`SELECT a.id, a.login, a.modulo, a.professor_id, a.ultimo_acesso, a.criado_em, i.nome, i.idade, i.pagamento
       FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id ORDER BY i.nome COLLATE NOCASE`).all();
     const alunos = results.filter(permitido).filter(naTurma);
     const progresso = (await env.DB.prepare('SELECT aluno_id, item FROM progresso').all()).results;
@@ -198,7 +194,7 @@ export async function rotasProfessor(req, env, url) {
     const row = await env.DB.prepare('UPDATE professores SET senha_hash = ?, senha_versao = senha_versao + 1 WHERE id = ? RETURNING id, senha_versao').bind(await hashSenha(nova), prof.id).first();
     return new Response(null, { status: 303, headers: { location: `/prof/conta?aviso=${encodeURIComponent('Senha trocada.')}`, 'set-cookie': cookie(await criarSessao(env, row)) } });
   }
-  return Response.redirect(`${url.origin}/prof/presenca`, 303);
+  return Response.redirect(`${url.origin}/prof/alunos`, 303);
 }
 
 // ---------- /admin/professores (coordenação) ----------
@@ -206,7 +202,7 @@ export async function rotasProfessor(req, env, url) {
 export function mensagemAcessoProf(prof) {
   return [
     `Olá, ${PRIMEIRO(prof.nome)}!`,
-    `Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. Sua área de professor já está no ar: a chamada, a sua turma de ${instrumentosDe(prof).join(', ').replace(/, ([^,]*)$/, ' e $1')}, e o conteúdo dos alunos.`,
+    `Aqui é das Aulas Online, da AdoreMore. Sua área de professor já está no ar: a sua turma de ${instrumentosDe(prof).join(', ').replace(/, ([^,]*)$/, ' e $1')}, e o conteúdo dos alunos.`,
     '',
     `*Endereço:* https://${PROD_HOST}/prof`,
     `*Login:* ${prof.email}`,
@@ -216,7 +212,7 @@ export function mensagemAcessoProf(prof) {
   ].join('\n');
 }
 
-const checks = (nome, marcados = [], todos = false) => `<fieldset class="tipos tipos--multi"><legend>Instrumentos (turma e chamada)</legend>${NOMES_MODULOS.map((m) => `<label><input type="checkbox" name="${nome}" value="${esc(m)}"${marcados.includes(m) ? ' checked' : ''}><span>${esc(m)}</span></label>`).join('')}</fieldset>
+const checks = (nome, marcados = [], todos = false) => `<fieldset class="tipos tipos--multi"><legend>Instrumentos (turma)</legend>${NOMES_MODULOS.map((m) => `<label><input type="checkbox" name="${nome}" value="${esc(m)}"${marcados.includes(m) ? ' checked' : ''}><span>${esc(m)}</span></label>`).join('')}</fieldset>
 <label class="check-linha"><input type="checkbox" name="todos" value="1"${todos ? ' checked' : ''}><span>Também revisa o conteúdo de <b>todos</b> os instrumentos</span></label>`;
 
 export function paginaProfessores(profs, { url, agora = new Date() } = {}) {
