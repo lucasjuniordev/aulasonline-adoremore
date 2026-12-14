@@ -143,7 +143,7 @@ p { margin: 0; }
 .form { position: relative; display: grid; gap: 18px; max-width: 560px; margin-top: 32px; }
 .form label, .form legend { display: grid; gap: 8px; font-size: .82rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .form fieldset { margin: 0; padding: 0; border: 0; }
-.form input:not([type="checkbox"]), .form select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--linha-forte); border-radius: 0; background: var(--noite-2); color: var(--texto); font: 400 1rem var(--fonte); text-transform: none; letter-spacing: 0; }
+.form input:not([type="checkbox"]):not([type="radio"]), .form select { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--linha-forte); border-radius: 0; background: var(--noite-2); color: var(--texto); font: 400 1rem var(--fonte); text-transform: none; letter-spacing: 0; }
 .form input:focus-visible, .form select:focus-visible { outline: 2px solid var(--foco); outline-offset: 0; border-color: transparent; }
 .form small { color: var(--apagado); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .form .form__marcar { display: flex; align-items: flex-start; gap: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--texto-2); font-size: .95rem; }

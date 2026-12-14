@@ -478,7 +478,7 @@ test('interesse nas Aulas Online: formulário da página, API e painel', async (
   const pagina = ler('aulas.html');
   for (const t of ['id="avise"', 'data-interesse', 'name="area" value="Turma online"', 'name="instrumento_online"', 'name="nome"', 'name="idade"', 'name="responsavel"', 'name="whatsapp"', 'name="autorizo" value="Sim"', 'name="site"']) assert.ok(pagina.includes(t), t);
   for (const [, i] of pagina.matchAll(/<option>([^<]+)<\/option>/g)) assert.ok(INSTRUMENTOS_ONLINE.includes(i), i);
-  assert.match(ler('site.js'), /fetch\('\/api\/interesse'/);
+  assert.match(ler('site.js'), /'\/api\/interesse'/);
   assert.match(ler('index.html'), /href="\/aulas#avise"/);
 
   // API: grava em produção, não grava na prévia, robô é ignorado
@@ -1043,7 +1043,7 @@ test('primeiro acesso: entra com o WhatsApp, confirma o login com nome e guarda 
   // ficha adulterada ou de outro aluno não entra
   const livia = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'livia.gomes'").get().id;
   assert.equal((await ir(env, `${PROD}/aluno/entrar/quem`, { metodo: 'POST', dados: { ficha, id: String(livia) } })).headers.get('set-cookie'), null);
-  assert.equal((await ir(env, `${PROD}/aluno/entrar/quem`, { metodo: 'POST', dados: { ficha: ficha.replace(/.$/, (c) => (c === 'x' ? 'y' : 'x')), id: String(pedro) } })).headers.get('set-cookie'), null); // troca sempre o último caractere (antes, ficha terminada em x não mudava)
+  assert.equal((await ir(env, `${PROD}/aluno/entrar/quem`, { metodo: 'POST', dados: { ficha: ficha.replace(/\.([^.])([^.]*)$/, (_, c, resto) => `.${c === 'A' ? 'B' : 'A'}${resto}`), id: String(pedro) } })).headers.get('set-cookie'), null); // troca o 1º caractere da assinatura: o último carrega 2 bits que o base64 ignora
   // senha errada pelo número: não entra
   assert.equal((await entrar(env, PROD, '61988887777', '61900000000')).r.status, 401);
 });
@@ -1485,5 +1485,92 @@ test('provas: a resposta certa não fica sempre na mesma posição', () => {
     const qs = conteudoDo(m).provas.flatMap((p) => p.perguntas);
     const pos = [0, 1, 2, 3].map((i) => qs.filter((x) => x.certa === i).length);
     assert.ok(Math.max(...pos) <= qs.length * 0.45, `${m}: ${pos}`);
+  }
+});
+
+test('assinatura: cadastro em /api/assinar, checkout do Mercado Pago, aviso que libera e renovação', async () => {
+  const { validarAssinatura } = await import('../src/pagamento.js');
+  const ok = { plano: 'anual', nome: 'Paula Teste Souza', idade: '30', whatsapp: '(61) 96666-5555', email: 'Paula@Exemplo.com', instrumento: 'Baixo', autorizo: 'Sim' };
+  assert.equal(validarAssinatura(form(ok)).dados.email, 'paula@exemplo.com');
+  assert.match(validarAssinatura(form({ ...ok, plano: 'vitalicio' })).erro, /plano/);
+  assert.match(validarAssinatura(form({ ...ok, email: 'paula' })).erro, /e-mail/);
+  assert.match(validarAssinatura(form({ ...ok, idade: '15' })).erro, /responsável/);
+  assert.match(validarAssinatura(form({ ...ok, instrumento: 'Flauta' })).erro, /instrumento/);
+  assert.match(validarAssinatura(form({ ...ok, autorizo: '' })).erro, /privacidade/);
+
+  const env = ambiente();
+  await criarAcessos(env);
+  const conta = (t) => env.DB.db.prepare(`SELECT count(*) n FROM ${t}`).get().n;
+  const assinar = async (base, dados) => { const r = await ir(env, `${base}/api/assinar`, { metodo: 'POST', dados }); return { status: r.status, ...(await r.json()) }; };
+  // prévia não grava; produção sem token grava o cadastro e não abre o acesso
+  assert.equal((await assinar(PREVIA, ok)).previa, true);
+  assert.equal(conta('assinaturas'), 0);
+  assert.equal((await assinar(PROD, ok)).semPagamento, true);
+  const aluno = env.DB.db.prepare("SELECT a.id, a.login, i.pagamento FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id WHERE i.email = 'paula@exemplo.com'").get();
+  assert.equal(aluno.login, 'paula.souza');
+  assert.equal(aluno.pagamento, 'Assinatura');
+  let r = await ir(env, `${PROD}/aluno/entrar`, { metodo: 'POST', dados: { login: '61966665555', senha: '61966665555' } });
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /Falta o pagamento/);
+  // os alunos de antes (sem assinatura pelo site) continuam entrando
+  assert.equal((await entrar(env, PROD, 'heitor.almeida', '61988887777')).r.status, 303);
+
+  // com o token: o checkout é do Mercado Pago, com a referência das Aulas; o mesmo e-mail retoma o cadastro
+  const original = globalThis.fetch, pedidos = [];
+  const pagamentos = {
+    123: { status: 'approved', external_reference: `aulas:${aluno.id}:anual`, transaction_amount: 251.88 },
+    124: { status: 'approved', external_reference: `${aluno.id}:voz:anual`, transaction_amount: 418.8 }, // venda da Escola na mesma conta
+    125: { status: 'approved', external_reference: `aulas:${aluno.id}:anual`, transaction_amount: 100 },
+  };
+  globalThis.fetch = async (u, init = {}) => {
+    const caminho = new URL(u).pathname, corpo = init.body ? JSON.parse(init.body) : null;
+    pedidos.push([init.method || 'GET', caminho, corpo]);
+    if (caminho === '/checkout/preferences') return Response.json({ init_point: 'https://mp.exemplo/anual' });
+    if (caminho === '/preapproval') return Response.json({ init_point: 'https://mp.exemplo/mensal' });
+    const p = pagamentos[caminho.split('/').pop()];
+    return p ? Response.json(p) : Response.json({ message: 'not found' }, { status: 404 });
+  };
+  try {
+    env.MP_ACCESS_TOKEN = 'TEST-token';
+    assert.equal((await assinar(PROD, ok)).url, 'https://mp.exemplo/anual');
+    assert.equal(conta('alunos'), 4);
+    const [, , pref] = pedidos.at(-1);
+    assert.equal(pref.external_reference, `aulas:${aluno.id}:anual`);
+    assert.equal(pref.items[0].unit_price, 251.88);
+    assert.equal(pref.notification_url, `${PROD}/mp/aviso`);
+    assert.equal((await assinar(PROD, { ...ok, plano: 'mensal' })).url, 'https://mp.exemplo/mensal');
+    assert.equal(pedidos.at(-1)[2].auto_recurring.transaction_amount, 29.99);
+
+    // aviso: busca o pagamento na API; libera uma vez só; ignora a venda da Escola e o valor baixo
+    const aviso = (id) => worker.fetch(new Request(`${PROD}/mp/aviso`, { method: 'POST', body: JSON.stringify({ type: 'payment', data: { id } }) }), env);
+    for (const id of ['124', '125', '999']) assert.equal((await aviso(id)).status, 200);
+    assert.equal(conta('pagamentos_mp'), 0);
+    await aviso('123');
+    const ate = env.DB.db.prepare('SELECT status, valido_ate FROM assinaturas WHERE aluno_id = ?').get(aluno.id);
+    assert.equal(ate.status, 'ativa');
+    assert.ok(new Date(ate.valido_ate.replace(' ', 'T') + 'Z') > new Date(Date.now() + 360 * 86400e3));
+    await aviso('123');
+    assert.equal(env.DB.db.prepare('SELECT valido_ate FROM assinaturas WHERE aluno_id = ?').get(aluno.id).valido_ate, ate.valido_ate);
+    assert.match((await assinar(PROD, ok)).erro, /já tem assinatura/);
+
+    // pago: entra; o painel mostra o plano e a validade
+    r = await ir(env, `${PROD}/aluno/entrar`, { metodo: 'POST', dados: { login: '61966665555', senha: '61966665555' } });
+    assert.equal(r.status, 303);
+    const cookie = cookieDe(r);
+    const u = new URL(`${PROD}/admin/alunos`);
+    assert.match(await (await rotasAdminAlunos(new Request(u), env, u)).text(), /anual até \d\d\/\d\d\/\d{4}/);
+
+    // venceu: a sessão cai, e o login mostra a renovação, que leva ao Mercado Pago
+    env.DB.db.prepare("UPDATE assinaturas SET valido_ate = '2026-01-01 00:00:00' WHERE aluno_id = ?").run(aluno.id);
+    assert.equal((await ir(env, `${PROD}/aluno`, { cookie })).headers.get('location'), `${PROD}/aluno/entrar`);
+    r = await ir(env, `${PROD}/aluno/entrar`, { metodo: 'POST', dados: { login: 'paula.souza', senha: '61966665555' } });
+    const pag = await r.text();
+    assert.match(pag, /Sua assinatura venceu/);
+    const ficha = pag.match(/name="ficha" value="([^"]+)"/)[1];
+    r = await ir(env, `${PROD}/aluno/renovar`, { metodo: 'POST', dados: { ficha, plano: 'mensal' } });
+    assert.equal(r.headers.get('location'), 'https://mp.exemplo/mensal');
+    assert.equal((await ir(env, `${PROD}/aluno/renovar`, { metodo: 'POST', dados: { ficha: ficha.replace(/\.([^.])([^.]*)$/, (_, c, resto) => `.${c === 'A' ? 'B' : 'A'}${resto}`), plano: 'mensal' } })).headers.get('location'), `${PROD}/aluno/entrar`);
+  } finally {
+    globalThis.fetch = original;
   }
 });

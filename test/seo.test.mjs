@@ -6,7 +6,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import worker from '../src/index.js';
 
 const BASE = 'https://aulasonline.adoremore.com.br';
-const paginas = readdirSync('public').filter((f) => f.endsWith('.html') && f !== '404.html'); // a 404 fica fora do Google
+// A 404 fica fora do Google, e as páginas com noindex também (a /assinar, até o lançamento).
+const paginas = readdirSync('public').filter((f) => f.endsWith('.html') && f !== '404.html' && !readFileSync(`public/${f}`, 'utf8').includes('name="robots" content="noindex"'));
 const ler = (f) => readFileSync(`public/${f}`, 'utf8');
 const meta = (s, atr, nome) => s.match(new RegExp(`<meta ${atr}="${nome}" content="([^"]*)"`))?.[1];
 const caminho = (f) => (f === 'index.html' ? '/' : `/${f.replace('.html', '')}`);

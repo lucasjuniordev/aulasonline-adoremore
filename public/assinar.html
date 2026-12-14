@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Assinar as Aulas Online | AdoreMore</title>
+<meta name="description" content="Cadastro e assinatura das Aulas Online da AdoreMore.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0B0E">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="container nav">
+    <a class="wordmark" href="/"><img src="/img/adoremore-negativa.svg" width="633" height="100" alt="AdoreMore"><span>Aulas online</span></a>
+    <nav class="menu" aria-label="Menu principal">
+      <button class="menu__botao" type="button" aria-expanded="false" aria-controls="menu-links"><span class="menu__icone" aria-hidden="true"></span>Menu</button>
+      <ul class="menu__links" id="menu-links">
+        <li><a href="/aulas">Aulas</a></li>
+        <li><a href="/area-do-aluno">Área do aluno</a></li>
+        <li><a href="/professores">Professores</a></li>
+        <li><a href="/duvidas">Dúvidas</a></li>
+      </ul>
+    </nav>
+    <a class="btn nav__entrar" href="/aluno">Entrar</a>
+  </div>
+</header>
+
+<main id="conteudo">
+  <section class="container secao secao--duas" aria-labelledby="assinar-titulo">
+    <div>
+      <p class="rotulo">Assinar</p>
+      <h1 id="assinar-titulo">Comece as aulas hoje.</h1>
+      <p class="lead" style="margin-top: 20px">Preencha o cadastro e pague pelo Mercado Pago. Assim que o pagamento for confirmado, a área do aluno abre: o login e a senha são o seu WhatsApp, só os números com DDD.</p>
+    </div>
+    <div>
+      <form class="form" data-assinar novalidate>
+        <fieldset>
+          <legend>Plano</legend>
+          <label class="form__marcar"><input type="radio" name="plano" value="anual" checked> <span><b>Anual:</b> R$ 20,99 por mês. R$ 251,88 cobrados uma vez por ano, no Pix ou no cartão em até 10x.</span></label>
+          <label class="form__marcar"><input type="radio" name="plano" value="mensal"> <span><b>Mensal:</b> R$ 29,99 por mês, no cartão. Cancele quando quiser.</span></label>
+        </fieldset>
+        <label>Nome completo<input name="nome" autocomplete="name" required maxlength="120"></label>
+        <label>Idade<input name="idade" type="number" inputmode="numeric" min="5" max="100" required></label>
+        <label data-responsavel hidden>Nome do responsável <small>para menores de 18 anos</small><input name="responsavel" autocomplete="off" maxlength="120"></label>
+        <label>WhatsApp com DDD <small>vira o seu login</small><input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(61) 99999-0000" required></label>
+        <label>E-mail <small>o recibo do Mercado Pago vai para ele</small><input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Instrumento<select name="instrumento" required><option value="">Escolha…</option><option>Violão</option><option>Guitarra</option><option>Baixo</option><option>Teclado</option><option>Bateria</option></select></label>
+        <label class="form__marcar"><input type="checkbox" name="autorizo" value="Sim" required> <span>Li e aceito a <a href="/privacidade">política de privacidade</a>.</span></label>
+        <label class="form__robo" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
+        <p class="form__erro" role="alert"></p>
+        <div><button class="btn btn--cheio" type="submit">Ir para o pagamento</button></div>
+      </form>
+      <div class="recebido" id="recebido" tabindex="-1" hidden><h3>Cadastro feito</h3><p>O pagamento ainda não está ligado. Avisamos você pelo WhatsApp quando abrir.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <div class="foot__grid">
+      <div>
+        <img class="foot__logo" src="/img/adoremore-negativa.svg" width="633" height="100" alt="AdoreMore" loading="lazy">
+        <p>Aulas online de violão, guitarra, baixo, bateria e teclado, com professor. Um produto da AdoreMore.</p>
+      </div>
+      <ul class="foot__links">
+        <li><a href="/aulas">Planos</a></li>
+        <li><a href="/duvidas">Perguntas frequentes</a></li>
+        <li><a href="/privacidade">Privacidade</a></li>
+        <li><a href="mailto:contato@adoremore.com.br">contato@adoremore.com.br</a></li>
+      </ul>
+    </div>
+    <p class="foot__credito">AdoreMore. Site feito por <a href="https://lucasjrdev.com" target="_blank" rel="noopener">Lucas Junior</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>

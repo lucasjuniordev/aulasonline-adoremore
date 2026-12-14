@@ -1,7 +1,7 @@
 // Painel da coordenação para a área do aluno: /admin/alunos (acessos e módulos).
 // O index.js só chega aqui depois de conferir o Cloudflare Access.
 import { ico } from './icone.js';
-import { ehProducao, PROD_HOST, esc, PRIMEIRO, wa, foneBR, quando, destinatario, naTurma, PRIVILEGIADO, nomeBonito } from './comum.js';
+import { ehProducao, PROD_HOST, esc, PRIMEIRO, wa, foneBR, quando, destinatario, naTurma, PRIVILEGIADO, nomeBonito, ASSINATURA, liberado, fmtDia, utc } from './comum.js';
 import { MODULOS, NOMES_MODULOS, exerciciosDo, conteudoDo } from './conteudo.js';
 import { provasLiberadas, liberarProvas } from './liberadas.js';
 import { avisarTurma } from './push.js';
@@ -222,7 +222,7 @@ export function paginaAlunos(alunos, { faltam = 0, progresso = [], provas = [], 
     const s = sumiu[a.id];
     const busca = [a.nome, a.login, a.responsavel, String(a.whatsapp ?? '').replace(/\D/g, '')].join(' ').toLowerCase();
     return `<article class="card" data-busca="${esc(busca)}" data-modulo="${esc(a.modulo)}">
-  <div><h3>${esc(a.nome)}</h3><p class="meta"><span class="num">${esc(a.idade)} anos</span>${menor ? ' <span class="tag">menor</span>' : ''}${a.pagamento === PRIVILEGIADO ? ' <span class="tag">acesso privilegiado</span>' : ''}${s && !s.nunca ? ` <span class="tag tag--sumido">sumido há ${s.dias} dias</span>` : ''}, ${a.ultimo_acesso ? `entrou ${esc(quando(a.ultimo_acesso, agora))}` : 'ainda não entrou'}</p></div>
+  <div><h3>${esc(a.nome)}</h3><p class="meta"><span class="num">${esc(a.idade)} anos</span>${menor ? ' <span class="tag">menor</span>' : ''}${a.pagamento === PRIVILEGIADO ? ' <span class="tag">acesso privilegiado</span>' : ''}${a.pagamento === ASSINATURA ? ` <span class="tag">${liberado(a) ? `${esc(a.assinatura_plano)} até ${esc(fmtDia.format(utc(a.valido_ate)))}` : a.valido_ate ? 'assinatura vencida' : 'esperando o pagamento'}</span>` : ''}${s && !s.nunca ? ` <span class="tag tag--sumido">sumido há ${s.dias} dias</span>` : ''}, ${a.ultimo_acesso ? `entrou ${esc(quando(a.ultimo_acesso, agora))}` : 'ainda não entrou'}</p></div>
   <div class="login"><code>${esc(a.login)}</code><button type="button" data-copiar="${esc(a.login)}">Copiar</button></div>
   <dl class="info">
     <div><dt>Exercícios</dt><dd class="num">${feitosDe(a)}/${exerciciosDo(a.modulo).length}</dd></div>
@@ -317,8 +317,8 @@ export function sumidosHTML(lista, sumiu, { whatsapp = false } = {}) {
 // ---------- Rotas ----------
 
 // .privilegio: formulário de acesso privilegiado, no fim da página de alunos
-export const ALUNOS_SQL = `SELECT a.*, i.nome, i.idade, i.whatsapp, i.responsavel, i.whatsapp_de, i.pagamento
-  FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id ORDER BY i.nome COLLATE NOCASE`;
+export const ALUNOS_SQL = `SELECT a.*, i.nome, i.idade, i.whatsapp, i.responsavel, i.whatsapp_de, i.pagamento, s.plano AS assinatura_plano, s.valido_ate
+  FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id LEFT JOIN assinaturas s ON s.aluno_id = a.id ORDER BY i.nome COLLATE NOCASE`;
 
 export async function rotasAdminAlunos(req, env, url) {
   const p = url.pathname;

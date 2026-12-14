@@ -10,6 +10,7 @@ import { rotasAdminFeedback } from './feedback.js';
 import { rotasAdminInsights } from './insights.js';
 import { CRON_LEMBRETES, lembretesDaSemana, licoesDeHoje, destaquesDoDomingo } from './lembretes.js';
 import { salvarInteresse, rotasAdminInteresses } from './interesses.js';
+import { assinarCadastro, avisoMP } from './pagamento.js';
 export { dataBR, quando, wa, foneBR, destinatario };
 
 // Cloudflare Access: confere a assinatura do JWT; sem isso /admin fica fechado (inclusive nas prévias).
@@ -52,6 +53,11 @@ const app = {
       if (req.method !== 'POST') return json({ ok: false, erro: 'Use POST.' }, 405);
       return salvarInteresse(req, env);
     }
+    if (url.pathname === '/api/assinar') {
+      if (req.method !== 'POST') return json({ ok: false, erro: 'Use POST.' }, 405);
+      return assinarCadastro(req, env, url);
+    }
+    if (url.pathname === '/mp/aviso') return req.method === 'POST' ? avisoMP(req, env) : new Response('ok');
     if (url.pathname === '/aluno' || url.pathname.startsWith('/aluno/')) {
       // Arquivos da área do aluno (CSS e ferramentas) são estáticos; o resto passa pelo login.
       if (/^\/aluno\/[\w-]+\.(css|js|html|webmanifest)$/.test(url.pathname)) return env.ASSETS.fetch(req);
