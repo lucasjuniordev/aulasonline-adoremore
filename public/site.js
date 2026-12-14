@@ -18,10 +18,9 @@
   lista.addEventListener('click', (e) => { if (e.target.closest('a')) abrir(false); });
 })();
 
-// Avise-me: grava o interesse em POST /api/interesse (área "Turma online") e mostra o recebido.
-(() => {
-  const form = document.querySelector('[data-interesse]');
-  if (!form) return;
+// Avise-me (POST /api/interesse) e Assinar (POST /api/assinar, que devolve o link do Mercado Pago): envia e mostra o recebido.
+document.querySelectorAll('[data-interesse], [data-assinar]').forEach((form) => {
+  const api = form.hasAttribute('data-assinar') ? '/api/assinar' : '/api/interesse';
   const erro = form.querySelector('.form__erro');
   const idade = form.querySelector('[name="idade"]');
   const resp = form.querySelector('[data-responsavel]');
@@ -43,9 +42,10 @@
     const enviar = form.querySelector('[type="submit"]');
     enviar.disabled = true;
     try {
-      const r = await fetch('/api/interesse', { method: 'POST', body: new FormData(form) });
+      const r = await fetch(api, { method: 'POST', body: new FormData(form) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.erro || 'Não deu para enviar agora. Tente de novo.');
+      if (j.url) { location.href = j.url; return; }
       form.hidden = true;
       const ok = document.getElementById('recebido');
       ok.hidden = false;
@@ -56,4 +56,4 @@
       enviar.disabled = false;
     }
   });
-})();
+});

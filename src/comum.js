@@ -72,6 +72,9 @@ export function destinatario(l) {
 export const ISENTO = 'Isento';
 export const PRIVILEGIADO = 'Acesso privilegiado';
 export const naTurma = (a) => a.pagamento !== PRIVILEGIADO;
+// Quem se cadastrou pelo site só entra com a assinatura em dia; os outros (acesso privilegiado, dados pela coordenação) entram sempre.
+export const ASSINATURA = 'Assinatura';
+export const liberado = (a) => a.pagamento !== ASSINATURA || (!!a.valido_ate && utc(a.valido_ate) > new Date());
 // Nome com maiúsculas padronizadas: "DAVI DE JESUS" e "davi de jesus" viram "Davi de Jesus".
 // Só mexe quando o nome está todo em maiúsculas ou tem alguma palavra toda em minúsculas (fora de, da, do…):
 // quem escreveu com cuidado (ex.: "McCartney") fica como está.

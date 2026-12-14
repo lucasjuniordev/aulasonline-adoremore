@@ -1,7 +1,8 @@
 // Área do aluno (/aluno): login nome.sobrenome, senha = WhatsApp da inscrição (até o aluno trocar),
 // um módulo por instrumento com aulas, exercícios, provas e gravações.
 import { ico } from './icone.js';
-import { ehProducao, utc, esc, json, PRIMEIRO, digitos, wa, PROD_HOST } from './comum.js';
+import { ehProducao, utc, esc, json, PRIMEIRO, digitos, wa, PROD_HOST, liberado } from './comum.js';
+import { linkDePagamento, PRECO } from './pagamento.js';
 import { MODULOS, NOMES_MODULOS, TEORIA, TONICA_BAIXO, conteudoDo, exerciciosDo, provaDo } from './conteudo.js';
 import { demoHTML } from './demos.js';
 import { desenho, braco, casasDe, teclado } from './desenho.js';
@@ -89,7 +90,7 @@ export async function criarSessao(env, aluno, agora = Date.now()) {
 const cookieSessao = (valor, maxAge = DIAS * 86400) => `${COOKIE}=${valor}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 const lerCookie = (req, nome) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(nome + '='))?.slice(nome.length + 1) || '';
 
-export const SELECT_ALUNO = 'SELECT a.*, i.nome, i.whatsapp, i.idade, i.responsavel, i.whatsapp_de, i.instrumento1 FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id';
+export const SELECT_ALUNO = 'SELECT a.*, i.nome, i.whatsapp, i.idade, i.responsavel, i.whatsapp_de, i.instrumento1, i.pagamento, i.email, s.valido_ate, s.status AS assinatura_status FROM alunos a JOIN inscricoes i ON i.id = a.inscricao_id LEFT JOIN assinaturas s ON s.aluno_id = a.id';
 export async function alunoDaSessao(req, env) {
   const [id, exp, versao, sig] = lerCookie(req, COOKIE).split('.');
   if (!sig || Number(exp) * 1000 < Date.now()) return null;
@@ -100,7 +101,7 @@ export async function alunoDaSessao(req, env) {
     return null;
   }
   const a = await env.DB.prepare(`${SELECT_ALUNO} WHERE a.id = ?`).bind(Number(id)).first();
-  return a && a.senha_versao === Number(versao) ? a : null;
+  return a && a.senha_versao === Number(versao) && liberado(a) ? a : null; // assinatura vencida: volta para entrar, que mostra como renovar
 }
 
 // ---------- Páginas ----------
@@ -184,7 +185,7 @@ const avisoDe = (url) => {
   return a ? `<p class="aviso" role="status">${esc(a)}</p>` : '';
 };
 
-export function paginaEntrar({ erro = '', login = '' } = {}) {
+export function paginaEntrar({ erro = '', login = '', pago = false } = {}) {
   return layout({
     titulo: 'Entrar',
     corpo: `<section class="entrar">
@@ -193,7 +194,8 @@ export function paginaEntrar({ erro = '', login = '' } = {}) {
   <p class="lead">Aulas online de música da AdoreMore</p>
   <form method="post" action="/aluno/entrar" class="cartao form">
     ${erro ? `<p class="erro" role="alert">${esc(erro)}</p>` : ''}
-    <p class="dica"><b>Primeiro acesso:</b> use o número de WhatsApp da inscrição como login e como senha, só os números com DDD (exemplo: 61999990000). Lá dentro você confirma um login com o seu nome.</p>
+    ${pago ? '<p class="aviso" role="status">Assim que o Mercado Pago confirmar o pagamento (no Pix e no cartão, costuma levar menos de um minuto), seu acesso abre. Entre com o seu WhatsApp, como explicado abaixo.</p>' : ''}
+    <p class="dica"><b>Primeiro acesso:</b> use o número de WhatsApp do cadastro como login e como senha, só os números com DDD (exemplo: 61999990000). Lá dentro você confirma um login com o seu nome.</p>
     <label>Login ou WhatsApp<input name="login" value="${esc(login)}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="61999990000 ou maria.costa" required></label>
     <label for="senha">Senha</label>
     <div class="senha"><input id="senha" name="senha" type="password" autocomplete="current-password" inputmode="text" required><button type="button" class="senha__ver" aria-controls="senha" aria-pressed="false">Mostrar</button></div>
@@ -558,9 +560,48 @@ async function entrar(req, env, url) {
   return abrirSessao(env, a, prod);
 }
 async function abrirSessao(env, a, prod) {
+  if (!liberado(a)) return html(await paginaRenovar(env, a));
   if (prod) await env.DB.prepare("UPDATE alunos SET falhas = 0, bloqueado_ate = NULL, ultimo_acesso = datetime('now') WHERE id = ?").bind(a.id).run();
   const destino = a.acesso_criado_em === null ? '/aluno/primeiro-acesso' : '/aluno';
   return new Response(null, { status: 303, headers: { location: destino, 'set-cookie': cookieSessao(await criarSessao(env, a)) } });
+}
+
+// Assinatura que não está em dia: quem acertou a senha escolhe o plano e vai para o Mercado Pago (ficha assinada, 30 minutos).
+async function paginaRenovar(env, a) {
+  const base = `${a.id}.${Math.floor(Date.now() / 1000) + 1800}`;
+  const ficha = `${base}.${await assinar(env, `renovar.${base}`)}`;
+  const pendente = !a.valido_ate;
+  const botao = (plano, rotulo) => `<form method="post" action="/aluno/renovar"><input type="hidden" name="ficha" value="${esc(ficha)}"><input type="hidden" name="plano" value="${plano}"><button class="btn${plano === 'anual' ? ' btn--cheio' : ''}" type="submit">${rotulo}</button></form>`;
+  const reais = (v) => v.toFixed(2).replace('.', ',');
+  return layout({
+    titulo: 'Assinatura',
+    corpo: `<section class="entrar">
+  <h1>${pendente ? 'Falta o pagamento' : 'Sua assinatura venceu'}</h1>
+  <p class="lead">${pendente ? 'Se você acabou de pagar, espere alguns minutos e entre de novo. Se ainda não pagou, escolha o plano:' : `Olá, ${esc(PRIMEIRO(a.nome))}! Para continuar nas aulas, escolha o plano:`}</p>
+  <div class="cartao form">${botao('mensal', `Mensal: R$ ${reais(PRECO.mensal)} por mês`)}${botao('anual', `Anual: R$ ${reais(PRECO.anual / 12)} por mês (R$ ${reais(PRECO.anual)} no ano)`)}</div>
+  <p class="dica centro"><a href="/aluno/entrar">Voltar</a></p>
+</section>`,
+  });
+}
+async function renovar(req, env, url) {
+  if (!origemOk(req, url)) return new Response('Origem inválida.', { status: 403 });
+  const f = await req.formData();
+  const [id, exp, sig] = String(f.get('ficha') ?? '').split('.');
+  const plano = String(f.get('plano') ?? '');
+  const volta = () => Response.redirect(`${url.origin}/aluno/entrar`, 303);
+  if (!sig || Number(exp) * 1000 < Date.now() || !PRECO[plano]) return volta();
+  try {
+    if (!(await crypto.subtle.verify('HMAC', await chave(env), deB64u(sig), enc.encode(`renovar.${id}.${exp}`)))) return volta();
+  } catch { return volta(); }
+  const a = await env.DB.prepare(`${SELECT_ALUNO} WHERE a.id = ?`).bind(Number(id)).first();
+  if (!a) return volta();
+  if (!env.MP_ACCESS_TOKEN || !a.email) return html(paginaEntrar({ erro: 'O pagamento ainda não está ligado. Escreva para contato@adoremore.com.br.' }), 503);
+  try {
+    return Response.redirect(await linkDePagamento(env, a, plano, url.origin), 303);
+  } catch (e) {
+    console.error(e.message);
+    return html(paginaEntrar({ erro: 'Não conseguimos abrir o pagamento agora. Tente de novo em alguns minutos.' }), 502);
+  }
 }
 
 // "Quem vai entrar?": vale 5 minutos, assinado, só com os ids que acertaram a senha.
@@ -707,10 +748,11 @@ async function salvarVista(req, env, url, aluno) {
 export async function rotasAluno(req, env, url) {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   if (p === '/aluno/entrar/quem' && req.method === 'POST') return entrarQuem(req, env, url);
+  if (p === '/aluno/renovar' && req.method === 'POST') return renovar(req, env, url);
   if (p === '/aluno/entrar') {
     if (req.method === 'POST') return entrar(req, env, url);
     if (await alunoDaSessao(req, env)) return Response.redirect(`${url.origin}/aluno`, 303);
-    return html(paginaEntrar());
+    return html(paginaEntrar({ pago: url.searchParams.has('pago') }));
   }
   if (p === '/aluno/sair' && req.method === 'POST') {
     return new Response(null, { status: 303, headers: { location: '/aluno/entrar', 'set-cookie': cookieSessao('', 0) } });
