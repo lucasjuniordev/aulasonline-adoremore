@@ -170,7 +170,7 @@ window.sessaoAudio = function (t) { try { if (navigator.audioSession) navigator.
 </head><body${aluno ? ` data-modulo="${esc(m?.slug || '')}"` : ' class="fora"'}>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 ${aluno?.revisao ? barraRevisao(aluno, aba) : ''}
-${aluno ? `<header class="topo"><a class="topo__marca" href="${link(aluno, '/aluno')}"><img src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore"></a>
+${aluno ? `<header class="topo"><a class="topo__marca" href="${link(aluno, '/aluno')}"><img src="/img/classmore.svg" width="676" height="83" alt="classmore"></a>
 ${aluno.revisao ? '' : botaoFeedback}<div class="topo__quem"><b>${esc(PRIMEIRO(aluno.nome))}</b><span>${esc(aluno.modulo)}</span></div></header>
 ${semAbas ? '' : abasHTML(aluno, aba)}` : ''}
 <main class="pagina" id="conteudo">${corpo}</main>
@@ -189,7 +189,7 @@ export function paginaEntrar({ erro = '', login = '', pago = false } = {}) {
   return layout({
     titulo: 'Entrar',
     corpo: `<section class="entrar">
-  <a class="entrar__marca" href="/"><img class="entrar__logo" src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore: voltar para o site"></a>
+  <a class="entrar__marca" href="/"><img class="entrar__logo" src="/img/classmore.svg" width="676" height="83" alt="classmore: voltar para o site"></a>
   <h1>Área do aluno</h1>
   <p class="lead">Aulas online de música da AdoreMore</p>
   <form method="post" action="/aluno/entrar" class="cartao form">
@@ -640,7 +640,7 @@ export function normalizarLogin(t) {
 export function mensagemGuardar(aluno) {
   const fone = digitos(aluno.whatsapp);
   return [
-    'Meu acesso às Aulas Online da AdoreMore',
+    'Meu acesso à classmore, aulas online da AdoreMore',
     `Área do aluno: https://${PROD_HOST}/aluno`,
     `Login: ${aluno.login} (ou este número de WhatsApp: ${fone})`,
     aluno.senha_hash ? 'Senha: a que eu criei na aba Eu' : `Senha: este número de WhatsApp, só os números com DDD: ${fone}`,

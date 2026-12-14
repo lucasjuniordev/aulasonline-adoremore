@@ -65,8 +65,8 @@ const DO_QUE = { 'Turma online': 'aulas online de música' };
 
 export function mensagemInteresse(i) {
   const oque = juntar(listaDe(i.areas).map((a) => (a === 'Turma online' && i.instrumento_online && i.instrumento_online !== 'Ainda não sei' ? `aulas online de ${i.instrumento_online.toLowerCase()}` : DO_QUE[a] || a)));
-  if (i.responsavel) return `Olá, ${PRIMEIRO(i.responsavel)}! Aqui é das Aulas Online, da AdoreMore. Vocês deixaram no nosso site o interesse de ${PRIMEIRO(i.nome)} em ${oque}.`;
-  return `Olá, ${PRIMEIRO(i.nome)}! Aqui é das Aulas Online, da AdoreMore. Você deixou seu interesse em ${oque} no nosso site.`;
+  if (i.responsavel) return `Olá, ${PRIMEIRO(i.responsavel)}! Aqui é da classmore, aulas online da AdoreMore. Vocês deixaram no nosso site o interesse de ${PRIMEIRO(i.nome)} em ${oque}.`;
+  return `Olá, ${PRIMEIRO(i.nome)}! Aqui é da classmore, aulas online da AdoreMore. Você deixou seu interesse em ${oque} no nosso site.`;
 }
 
 const cartao = (i, agora) => `<article class="card interesse${i.contatado_em ? ' interesse--feito' : ''}">

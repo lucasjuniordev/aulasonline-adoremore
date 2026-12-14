@@ -1,11 +1,11 @@
-/* Aulas Online, da AdoreMore: páginas públicas no formato tech da família (Identidade Visual, 2026-12-14).
+/* classmore, aulas online da AdoreMore: páginas públicas no formato tech da família (Identidade Visual, 2026-12-14).
    Fundo noite, Archivo larga e fina em caixa alta nos títulos, linhas de 1 px, cantos retos.
-   A marca mãe é preto e branco: a cor principal é o branco, e cada instrumento leva a cor do curso …More.
+   A cor da marca é o azul-céu da classmore (#2E9CF0, 6,7:1 com o texto noite), e cada instrumento leva a cor do curso …More.
    A área do aluno (/aluno) tem o CSS próprio (tokens.css, base.css e aluno/aluno.css). */
 :root {
   color-scheme: dark;
   --noite: #0A0B0E; --noite-2: #111318; --linha: #23252C; --linha-forte: #3A3D47;
-  --texto: #F1F1F6; --texto-2: #B9BDC8; --apagado: #8D93A3; --foco: #A28FFF; --erro: #FF8A80; --ok: #7EE2B8;
+  --texto: #F1F1F6; --texto-2: #B9BDC8; --apagado: #8D93A3; --marca: #2E9CF0; --foco: #2E9CF0; --erro: #FF8A80; --ok: #7EE2B8;
   --violao: #A8741A; --guitarra: #D8343C; --baixo: #1E8A5F; --bateria: #D9501A; --teclado: #3561D6; --voz: #7B5CFF;
   --fonte: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --borda: clamp(16px, 4vw, 56px);
@@ -32,10 +32,10 @@ p { margin: 0; }
 .lead { max-width: 46ch; color: var(--texto-2); font-size: clamp(1.05rem, .4vw + 1rem, 1.25rem); }
 .nota { margin-top: 20px; color: var(--apagado); font-size: .9rem; }
 
-/* Botões: branco chapado ou só contorno, texto curto em caixa alta. */
+/* Botões: azul chapado ou só contorno, texto curto em caixa alta. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 0 24px; border: 1px solid var(--texto); background: transparent; color: var(--texto);
   font: 700 .82rem/1 var(--fonte); font-stretch: 112%; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
-.btn--cheio { background: var(--texto); color: var(--noite); }
+.btn--cheio { border-color: var(--marca); background: var(--marca); color: var(--noite); }
 .btn::after { content: ""; width: 18px; height: 1px; background: currentColor; transition: width .22s var(--ease); }
 @media (hover: hover) and (pointer: fine) { .btn:hover::after { width: 28px; } .btn:not(.btn--cheio):hover { background: rgb(255 255 255 / .06); } }
 .botoes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
@@ -44,7 +44,7 @@ p { margin: 0; }
 .topo { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--linha); background: rgb(10 11 14 / .92); backdrop-filter: blur(8px); }
 .nav { position: relative; display: flex; align-items: center; gap: 24px; min-height: 64px; }
 .wordmark { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.wordmark img { width: 128px; height: auto; }
+.wordmark img { width: auto; height: 22px; }
 .wordmark span { padding-left: 12px; border-left: 1px solid var(--linha-forte); font-size: .78rem; font-weight: 600; font-stretch: 112%; letter-spacing: .08em; text-transform: uppercase; line-height: 1.2; }
 .menu { margin-left: auto; }
 .menu__links { display: flex; gap: 24px; margin: 0; padding: 0; list-style: none; }
@@ -64,11 +64,11 @@ p { margin: 0; }
   .wordmark span { display: none; }
 }
 
-/* Palco da página inicial: a linha da AdoreMore em contorno atrás do título. A única animação do site. */
+/* Palco da página inicial: o símbolo da classmore em contorno atrás do título. A única animação do site. */
 .palco { position: relative; isolation: isolate; overflow: hidden; padding-block: clamp(64px, 12vw, 144px) clamp(48px, 8vw, 96px); }
 .palco__linha { position: absolute; right: -6vw; top: 50%; z-index: -1; width: min(70vw, 820px); translate: 0 -50%; opacity: .16; }
-.palco__linha polyline { fill: none; stroke: var(--texto); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 520; animation: desenha 2.2s var(--ease) both; }
-@keyframes desenha { from { stroke-dashoffset: 520; } }
+.palco__linha path { fill: none; stroke: var(--marca); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; animation: desenha 2.2s var(--ease) both; }
+@keyframes desenha { from { stroke-dashoffset: 100; } }
 .palco h1 { max-width: 13ch; }
 .palco .lead { margin-top: 24px; }
 .cabeca { padding-block: clamp(56px, 9vw, 112px) clamp(32px, 5vw, 56px); border-bottom: 1px solid var(--linha); }
@@ -100,8 +100,8 @@ p { margin: 0; }
 .planos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
 @media (max-width: 720px) { .planos { grid-template-columns: 1fr; } }
 .plano { display: grid; gap: 16px; align-content: start; padding: 28px; border: 1px solid var(--linha-forte); background: var(--noite-2); }
-.plano--destaque { border-color: var(--texto); }
-.plano__selo { justify-self: start; padding: 4px 10px; background: var(--texto); color: var(--noite); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.plano--destaque { border-color: var(--marca); }
+.plano__selo { justify-self: start; padding: 4px 10px; background: var(--marca); color: var(--noite); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .plano__preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .plano__preco b { font-size: clamp(2.4rem, 4vw, 3.2rem); font-weight: 300; font-stretch: 118%; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .plano__preco span { color: var(--apagado); }
@@ -147,7 +147,7 @@ p { margin: 0; }
 .form input:focus-visible, .form select:focus-visible { outline: 2px solid var(--foco); outline-offset: 0; border-color: transparent; }
 .form small { color: var(--apagado); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .form .form__marcar { display: flex; align-items: flex-start; gap: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--texto-2); font-size: .95rem; }
-.form__marcar input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--texto); }
+.form__marcar input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--marca); }
 .form .form__robo { position: absolute; left: -9999px; }
 .form [hidden] { display: none; }
 .form__erro { color: var(--erro); }
@@ -163,7 +163,7 @@ p { margin: 0; }
 .foot { padding-block: 56px 40px; }
 .foot__grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; }
 @media (max-width: 720px) { .foot__grid { grid-template-columns: 1fr; } }
-.foot__logo { width: 140px; height: auto; margin-bottom: 16px; }
+.foot__logo { width: 190px; height: auto; margin-bottom: 16px; }
 .foot p { max-width: 46ch; color: var(--apagado); font-size: .9rem; }
 .foot__links { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .foot__links a { color: var(--texto-2); font-size: .9rem; }

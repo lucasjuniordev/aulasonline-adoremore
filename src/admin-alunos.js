@@ -19,7 +19,7 @@ export function mensagemAcesso(a) {
   // Sem emoji: o wa.me estraga emoji em alguns aparelhos.
   return [
     d.nome ? `Olá, ${d.nome}!` : 'Olá!',
-    `Aqui é das Aulas Online, da AdoreMore. ${d.aluno ? 'Sua área do aluno já está no ar' : `A área do aluno de ${PRIMEIRO(a.nome)} já está no ar`}, com as aulas, os exercícios e as provas do módulo de ${a.modulo}.`,
+    `Aqui é da classmore, aulas online da AdoreMore. ${d.aluno ? 'Sua área do aluno já está no ar' : `A área do aluno de ${PRIMEIRO(a.nome)} já está no ar`}, com as aulas, os exercícios e as provas do módulo de ${a.modulo}.`,
     '',
     `*Endereço:* https://${PROD_HOST}/aluno`,
     `*Login:* ${a.login} (ou o número deste WhatsApp, só números com DDD)`,
