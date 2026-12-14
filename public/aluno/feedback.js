@@ -14,10 +14,7 @@
     const toque = matchMedia('(pointer: coarse)').matches, menor = Math.min(screen.width, screen.height);
     return !toque ? 'computador' : menor >= 600 ? 'tablet' : 'celular';
   };
-  const pagina = () => {
-    const jogo = document.getElementById('arcade');
-    return location.pathname + (location.hash || '') + (jogo && !jogo.hidden && jogo.dataset.jogo ? ` › ${jogo.dataset.jogo}` : '');
-  };
+  const pagina = () => location.pathname + (location.hash || '');
   document.querySelectorAll('[data-feedback]').forEach((b) => b.addEventListener('click', () => { txt.value = ''; conta.textContent = '0'; dlg.showModal(); txt.focus(); }));
   txt.addEventListener('input', () => { conta.textContent = String(txt.value.length); });
   dlg.querySelector('[data-cancelar]').addEventListener('click', () => dlg.close());

@@ -33,7 +33,7 @@
 })();
 
 // Links da lição de casa: ao chegar, abre o que estiver fechado (a aula do exercício, a aba da ferramenta),
-// rola até o lugar e aponta "É aqui!". Fases da trilha ficam com o trilha.js, que só desenha depois.
+// rola até o lugar e aponta "É aqui!".
 // Quem veio da lição ganha o botão "Voltar para a lição" até voltar.
 (() => {
   let limpar = null;
@@ -51,15 +51,7 @@
     limpar = () => { clearTimeout(fim); el.classList.remove('aponta'); balao.remove(); limpar = null; };
   }
   window.APONTAR = apontar;
-  const porSeletor = (s) => document.querySelector(s);
-  function achar(h) {
-    if (h.startsWith('fase-')) return null;
-    if (h.startsWith('jogo-')) {
-      const id = h.slice(5);
-      return porSeletor(`.fl-cartao[data-arcade="${CSS.escape(id)}"]`) || porSeletor(`.fl-cartao[data-arcade="${CSS.escape(id.split('-')[0])}"]`) || porSeletor(`[data-arcade="${CSS.escape(id.split('-')[0])}"]`) || porSeletor('.fliperama');
-    }
-    return document.getElementById(h);
-  }
+  const achar = (h) => document.getElementById(h);
   function ir() {
     const h = decodeURIComponent(location.hash.slice(1));
     let el = h && achar(h);

@@ -5,7 +5,7 @@
 // está ligada (metrônomo, afinador, groove...). Manda o total a cada minuto e ao sair, para /aluno/uso.
 (() => {
   const aba = document.currentScript?.dataset.aba || '';
-  const PAGINAS = ['aulas', 'jogos', 'provas', 'ferramentas', 'conta'];
+  const PAGINAS = ['aulas', 'provas', 'gravar', 'conta'];
   if (!PAGINAS.includes(aba)) return;
   const NOMES = { 'teclado-virtual': 'teclado', 'notas-braco': 'braco' };
   const FERRAMENTAS = ['afinador', 'teclado', 'metronomo', 'troca', 'acordes', 'braco', 'notas', 'groove', 'confere', 'gravar'];

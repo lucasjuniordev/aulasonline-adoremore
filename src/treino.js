@@ -14,7 +14,7 @@ import { ico } from './icone.js';
 import { encontrosDo } from './encontros.js';
 import { diaDe, segundaDe } from './motivacao.js';
 
-export const PAGINAS = { aulas: 'Aulas', jogos: 'Jogos', provas: 'Provas', ferramentas: 'Ferramentas', conta: 'Eu' };
+export const PAGINAS = { aulas: 'Aulas', provas: 'Provas', gravar: 'Gravar', conta: 'Eu' };
 export const FERRAMENTAS = { afinador: 'Afinador', teclado: 'Teclado e notas', metronomo: 'Metrônomo', troca: 'Troca de acordes', acordes: 'Acordes', braco: 'Notas no braço', notas: 'Notas', groove: 'Groove', confere: 'Confere o acorde', gravar: 'Gravador' };
 const somaDias = (dia, n) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const curto = (dia) => dia.split('-').reverse().slice(0, 2).join('/');
@@ -113,7 +113,7 @@ function linkDoItem(modulo, it) {
   if (it.tipo === 'fase') return `/aluno/jogos#fase-${it.id}`; // trilha.js aponta a fase (ou a anterior, se ela ainda estiver trancada)
   if (it.tipo === 'prova') return `/aluno/prova/${it.id}`;
   if (it.tipo === 'jogo') return it.id.startsWith('treino:') ? '/aluno/jogos#trilha' : `/aluno/jogos#jogo-${jogoDaLicao(modulo, it.id).split(':')[1]}`;
-  if (it.tipo === 'gravacao') return '/aluno/ferramentas#gravar';
+  if (it.tipo === 'gravacao') return '/aluno/gravar#gravar';
   if (it.tipo === 'treino') return '/aluno#modo-treino';
   // Ferramentas: a Troca de acordes é a 2ª aba do Metrônomo, e na bateria o metrônomo é a 2ª aba do Groove.
   const semMetronomo = !MODULOS[modulo]?.ferramentas.includes('metronomo');
