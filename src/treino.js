@@ -12,8 +12,6 @@ import { INICIO_AULAS } from './calendario.js';
 import { MODULOS, NOMES_MODULOS, conteudoDo, exerciciosDo } from './conteudo.js';
 import { ico } from './icone.js';
 import { encontrosDo } from './encontros.js';
-import { trilhaDo } from './jogos.js';
-import { catalogoJogos } from './historico.js';
 import { diaDe, segundaDe } from './motivacao.js';
 
 export const PAGINAS = { aulas: 'Aulas', jogos: 'Jogos', provas: 'Provas', ferramentas: 'Ferramentas', conta: 'Eu' };
@@ -61,17 +59,14 @@ export async function salvarUso(req, env, url, aluno) {
 // ---------- Lição de casa ----------
 const MAX_MIN = 240;
 // Ferramentas que viraram abas de outra: cada parte continua contando no acompanhamento e na lição de casa.
-const PARTES = { metronomo: ['metronomo', 'troca'], acordes: ['acordes', 'confere'], 'acordes-teclado': ['acordes', 'confere'], groove: ['groove', 'metronomo'] };
 export function itensDisponiveis(modulo) {
-  const m = MODULOS[modulo];
-  const cat = catalogoJogos(modulo);
   return {
     exercicio: exerciciosDo(modulo).map((e) => ({ id: e.id, nome: e.titulo })),
     aula: encontrosDo(modulo).map((e) => ({ id: e.id, nome: `Aula ${e.numero}: ${e.titulo}` })),
-    fase: trilhaDo(modulo).fases.map((f, i) => ({ id: f.id, nome: `Fase ${i + 1}: ${f.titulo}` })),
+    fase: [], // sem trilha, jogos nem ferramentas no Aulas Online: isso fica nos apps …More
     prova: conteudoDo(modulo).provas.map((p) => ({ id: p.id, nome: p.titulo })),
-    jogo: Object.entries(cat).map(([id, d]) => ({ id, nome: d.nome, grupo: d.grupo })),
-    ferramenta: [...new Set((m?.ferramentas || []).flatMap((f) => PARTES[f] || [f]))].filter((f) => FERRAMENTAS[f]).map((id) => ({ id, nome: FERRAMENTAS[id] })),
+    jogo: [],
+    ferramenta: [],
   };
 }
 const nomeDe = (disp, tipo, id) => disp[tipo]?.find((x) => x.id === id)?.nome || id;
@@ -99,8 +94,6 @@ export function validarLicao(form, modulos) {
     if (min > 0) itens.push({ tipo: 'ferramenta', id: f.id, meta: Math.min(min, MAX_MIN) });
   }
   if (form.get('gravacao') === '1') itens.push({ tipo: 'gravacao', id: 'gravacao', meta: 1 });
-  const treino = Math.round(Number(form.get('treino')) || 0);
-  if (treino > 0) itens.push({ tipo: 'treino', id: 'treino', meta: Math.min(treino, 1000) });
   if (!itens.length) return { erro: 'Marque pelo menos uma coisa para a turma fazer.' };
   if (itens.length > 30) return { erro: 'São itens demais para uma lição só.' };
   return { dados: { modulo, titulo, prazo: prazo || null, inicio: inicio || null, rascunho: form.get('rascunho') === '1' ? 1 : 0, itens } };
@@ -198,9 +191,8 @@ const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 
 const GRUPOS_LICAO = [
   ['instrumento', ['exercicio'], 'violao', 'No instrumento', 'Toque em cada um para ver e ouvir como faz. Depois, marque a caixinha do exercício.'],
   ['ler', ['aula'], 'info', 'Para ler', 'Marca sozinho quando você abre a aula.'],
-  ['jogos', ['fase', 'jogo', 'prova'], 'trofeu', 'Jogos e provas', 'Marca sozinho quando você termina.'],
-  ['ferramentas', ['ferramenta'], 'cronometro', 'Ferramentas', 'O tempo conta sozinho com a ferramenta aberta.'],
-  ['treino', ['gravacao', 'treino'], 'microfone', 'Gravar e treinar', 'Marca sozinho quando você grava ou treina.'],
+  ['provas', ['prova'], 'trofeu', 'Provas', 'Marca sozinho quando você termina.'],
+  ['gravar', ['gravacao'], 'microfone', 'Gravar', 'Marca sozinho quando você manda a gravação.'],
 ];
 const rotuloItem = (i) => (i.tipo === 'exercicio' ? i.nome.replace(/^Exercício: /, '') : i.nome);
 // Cartão da página de aulas.
@@ -322,10 +314,7 @@ export function alunoHTML(a, dados, licoes, { base, agora = new Date() }) {
     for (const x of (dados.atividade || []).filter((x) => x.tipo === tipo && x.dia >= desde)) { r[x.item] ||= { s: 0, n: 0 }; r[x.item].s += x.segundos; r[x.item].n += x.vezes; }
     return r;
   };
-  const f7 = somaPor('ferramenta', de7), f28 = somaPor('ferramenta', dias[0]), p7 = somaPor('pagina', de7), p28 = somaPor('pagina', dias[0]);
-  const cat = catalogoJogos(a.modulo);
-  const jogos7 = {};
-  for (const p of (dados.placares || []).filter((p) => diaDe(p.feita_em) >= de7)) { const g = cat[p.jogo]?.grupo || 'Outros'; jogos7[g] = (jogos7[g] || 0) + 1; }
+  const p7 = somaPor('pagina', de7), p28 = somaPor('pagina', dias[0]);
   const linhas = (o7, o28, nomes) => Object.keys({ ...o28 }).sort((x, y) => (o28[y].s - o28[x].s)).map((k) => `<tr><th scope="row">${esc(nomes[k] || k)}</th><td class="num">${fmtMin(o7[k]?.s)}</td><td class="num">${fmtMin(o28[k].s)}</td><td class="num">${o28[k].n}</td></tr>`).join('');
   const l = licaoAtual(licoes, a, agora);
   const prog = l ? progressoLicao(l, dados) : null;
@@ -338,9 +327,7 @@ export function alunoHTML(a, dados, licoes, { base, agora = new Date() }) {
     <tr><th scope="row">Online</th><td class="num">${fmtMin(somaSeg(dados.atividade, 'pagina', de7))}</td><td class="num">${fmtMin(somaSeg(dados.atividade, 'pagina', dias[0]))}</td></tr>
   </tbody></table>
 </section>
-<section class="card"><h2 class="card__titulo">Ferramentas</h2>${Object.keys(f28).length ? `<table class="mini"><thead><tr><th>Ferramenta</th><th>7 dias</th><th>28 dias</th><th>Vezes</th></tr></thead><tbody>${linhas(f7, f28, FERRAMENTAS)}</tbody></table>` : '<p class="vazio">Ainda não usou as ferramentas (ou o uso começou a ser contado agora).</p>'}</section>
-<section class="card"><h2 class="card__titulo">Páginas</h2>${Object.keys(p28).length ? `<table class="mini"><thead><tr><th>Página</th><th>7 dias</th><th>28 dias</th><th>Vezes</th></tr></thead><tbody>${linhas(p7, p28, PAGINAS)}</tbody></table>` : '<p class="vazio">Sem uso registrado ainda.</p>'}
-  <p class="meta">Partidas nos últimos 7 dias: ${Object.keys(jogos7).length ? Object.entries(jogos7).map(([g, n]) => `${esc(g)} ${n}`).join(', ') : 'nenhuma'}.</p></section>
+<section class="card"><h2 class="card__titulo">Páginas</h2>${Object.keys(p28).length ? `<table class="mini"><thead><tr><th>Página</th><th>7 dias</th><th>28 dias</th><th>Vezes</th></tr></thead><tbody>${linhas(p7, p28, PAGINAS)}</tbody></table>` : '<p class="vazio">Sem uso registrado ainda.</p>'}</section>
 <section class="card"><h2 class="card__titulo">Lição de casa</h2>${prog ? `<p><b>${esc(l.titulo)}</b>${l.prazo ? `, até ${esc(curto(l.prazo))}` : ''}: ${prog.feitos} de ${prog.total}</p><ul class="checklist">${prog.itens.map((i) => `<li class="${i.feito ? 'feito' : ''}">${i.feito ? 'Feito' : 'Falta'}: ${esc(i.nome)}${i.meta > 1 ? ` (${i.atual}/${i.meta})` : ''}${i.nota ? ` (${esc(i.nota)})` : ''}</li>`).join('')}</ul>` : '<p class="vazio">A turma não tem lição agora.</p>'}</section>`;
 }
 
@@ -384,27 +371,6 @@ export function licoesHTML(licoes, alunos, acomp, { base, modulos, modulo, ver =
 </article>`;
   };
   const caixa = (tipo, titulo) => (disp[tipo].length ? `<fieldset class="licao-grupo"><legend>${titulo}</legend>${disp[tipo].map((x) => `<label class="check"><input type="checkbox" name="item" value="${esc(`${tipo}:${x.id}`)}"> ${esc(x.nome)}${x.grupo ? ` <small>${esc(x.grupo)}</small>` : ''}</label>`).join('')}</fieldset>` : '');
-  // Jogos: o mesmo jogo na tela e no instrumento fica numa linha só, com as duas opções lado a lado.
-  const caixaJogos = () => {
-    if (!disp.jogo.length) return '';
-    const porId = new Map(disp.jogo.map((x) => [x.id, x]));
-    // O par "no instrumento" de um jogo de tela: ritmo-x ↔ ritmo-mic-x, genius ↔ genius-mic.
-    const micDe = (id) => (/^fliperama:ritmo-(?!mic-)/.test(id) ? id.replace('ritmo-', 'ritmo-mic-') : `${id}-mic`);
-    const telaDe = (id) => (/^fliperama:ritmo-mic-/.test(id) ? id.replace('ritmo-mic-', 'ritmo-') : id.endsWith('-mic') ? id.slice(0, -4) : null);
-    const usados = new Set();
-    const opcao = (x, rotulo) => `<label class="check"><input type="checkbox" name="item" value="${esc(`jogo:${x.id}`)}"> ${rotulo}</label>`;
-    const linhas = [];
-    for (const x of disp.jogo) {
-      if (usados.has(x.id)) continue;
-      const tela = porId.has(telaDe(x.id)) ? porId.get(telaDe(x.id)) : x;
-      const mic = porId.get(micDe(tela.id));
-      if (mic && tela !== mic) {
-        usados.add(tela.id); usados.add(mic.id);
-        linhas.push(`<div class="jogo-linha"><span>${esc(tela.nome.replace(/ \(na tela\)$/, ''))}</span>${opcao(tela, 'na tela')}${opcao(mic, 'no instrumento')}</div>`);
-      } else { usados.add(x.id); linhas.push(`<div class="jogo-linha jogo-linha--um">${opcao(x, esc(x.nome))}</div>`); }
-    }
-    return `<fieldset class="licao-grupo licao-grupo--solto"><legend>Jogar pelo menos uma vez</legend>${linhas.join('')}</fieldset>`;
-  };
   return `${aviso}<header><div><h1>Lição de casa</h1><p>Marque o que a turma tem que fazer. Na área do aluno, cada item fica marcado sozinho quando ele faz. Dá para guardar como rascunho ou escolher o dia em que a lição começa. <a href="${base}/acompanhamento">Voltar ao acompanhamento</a></p></div></header>
 <h2 class="sec-titulo">Lições criadas</h2>
 <div class="chips"><a class="chip${ver ? '' : ' on'}" href="${base}/licoes?modulo=${encodeURIComponent(modulo)}">Todas</a>${modulos.filter((m) => minhas.some((l) => l.modulo === m)).map((m) => `<a class="chip${ver === m ? ' on' : ''}" href="${base}/licoes?modulo=${encodeURIComponent(modulo)}&amp;ver=${encodeURIComponent(m)}">${esc(m)}</a>`).join('')}</div>
@@ -416,12 +382,9 @@ ${vistas.length ? `<div class="lista">${vistas.map(cartao).join('')}</div>` : '<
     <label class="campo">Nome da lição<input name="titulo" required maxlength="80" placeholder="Ex.: lição da aula 2…" autocomplete="off"></label>
     <label class="campo">Começa em <small>opcional, vazio é hoje</small><input type="date" name="inicio" min="${esc(hoje)}" autocomplete="off"></label>
     <label class="campo">Prazo <small>opcional</small><input type="date" name="prazo" autocomplete="off"></label>
-    ${caixa('exercicio', 'Exercícios')}${caixa('aula', 'Ler a aula')}${caixa('fase', 'Fases da trilha')}${caixa('prova', 'Provas (aparecem quando a lição começar)')}
-    <details class="licao-grupo"><summary>Jogos (${disp.jogo.length})</summary>${caixaJogos()}</details>
-    <fieldset class="licao-grupo"><legend>Minutos nas ferramentas</legend>${disp.ferramenta.map((f) => `<label class="min">${esc(f.nome)}<input type="number" name="min:${esc(f.id)}" min="0" max="${MAX_MIN}" step="5" inputmode="numeric" placeholder="0" autocomplete="off"> min</label>`).join('')}</fieldset>
+    ${caixa('exercicio', 'Exercícios')}${caixa('aula', 'Ler a aula')}${caixa('prova', 'Provas (aparecem quando a lição começar)')}
     <fieldset class="licao-grupo"><legend>Outros</legend>
       <label class="check"><input type="checkbox" name="gravacao" value="1"> Mandar uma gravação (áudio ou vídeo) para o Prof Júnior</label>
-      <label class="min">Minutos de treino (Modo treino)<input type="number" name="treino" min="0" max="1000" step="5" inputmode="numeric" placeholder="0" autocomplete="off"> min</label>
     </fieldset>
     <div class="licao-acoes"><button class="btn" type="submit">Criar lição para ${esc(paraQuem)}</button><button class="btn btn--leve" type="submit" name="rascunho" value="1">Guardar rascunho</button></div>
   </form>

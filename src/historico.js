@@ -218,12 +218,7 @@ export function historicoHTML(h, { limite = 40, tudo = '' } = {}) {
   ${tile(r.aulas ? `${r.aulasLidas}/${r.aulas}` : '0', 'aulas lidas')}
   ${tile(`${r.exercicios}/${r.totalExercicios}`, 'exercícios')}
   ${tile(r.provas ? `${r.media}%` : '—', r.provas ? 'média nas provas' : 'provas', r.provas ? `em ${plural(r.provas, 'prova feita', 'provas feitas')}` : 'nenhuma feita ainda')}
-  ${tile(r.xp, 'XP', r.ofensiva ? `ofensiva de ${plural(r.ofensiva, 'dia', 'dias')}` : '')}
-  ${tile(r.partidas, 'partidas', r.diasAtivos ? `em ${plural(r.diasAtivos, 'dia', 'dias')}` : '')}
 </div>`;
-
-  const recordes = h.recordes.length ? `<ul class="hist-recordes">${h.recordes.map((x) => `<li><span class="hist-recordes__jogo"><b>${esc(x.def.nome)}</b><small>${esc(x.def.grupo)}, ${plural(x.vezes, 'partida', 'partidas')}</small></span><span class="hist-recordes__valor num">${x.valor == null ? '0' : x.def.fmt(x.valor, x.total)}</span></li>`).join('')}</ul>`
-    : '<p class="dica">Os recordes aparecem aqui depois da primeira partida no Fliperama ou na Sala de som.</p>';
 
   const provas = h.provas.length ? `<ul class="hist-lista">${h.provas.map((p) => `<li><span>${esc(p.nome)}<small>${fmtDiaCurto.format(utc(p.feita_em))}, ${fmtHora.format(utc(p.feita_em))}</small></span><b class="num${p.acertos / p.total >= 0.7 ? ' hist-ok' : ''}">${p.acertos}/${p.total}</b></li>`).join('')}</ul>`
     : '<p class="dica">Nenhuma prova feita ainda.</p>';
@@ -241,7 +236,7 @@ export function historicoHTML(h, { limite = 40, tudo = '' } = {}) {
   const hora = (e) => (e.tipo.startsWith('presenca') ? '16h' : fmtHora.format(utc(e.em)));
   const linha = grupos.length ? `<ol class="hist-tempo">${grupos.map((g) => `<li><h3>${fmtDiaLongo.format(utc(diaHora(g.dia)))}</h3><ul>${g.itens.map((e) => `<li class="hist-ev hist-ev--${e.tipo}">${icone(e.tipo)}<p>${e.texto}</p><time>${hora(e)}</time></li>`).join('')}</ul></li>`).join('')}</ol>
 ${limite && h.eventos.length > limite && tudo ? `<p><a class="hist-tudo" href="${esc(tudo)}">Ver as ${h.eventos.length} atividades</a></p>` : ''}`
-    : '<p class="dica">Ainda não tem nada aqui. Abra a aula, faça um exercício ou jogue uma partida.</p>';
+    : '<p class="dica">Ainda não tem nada aqui. Abra a aula ou faça um exercício.</p>';
 
   return `<link rel="stylesheet" href="/historico.css">
 <section class="hist" aria-labelledby="hist-titulo">
@@ -250,7 +245,6 @@ ${resumo}
 <div class="hist-grade">
   <section class="hist-cartao"><h3>Linha do tempo</h3>${linha}</section>
   <div>
-    <section class="hist-cartao"><h3>Recordes</h3>${recordes}</section>
     <section class="hist-cartao"><h3>Provas</h3>${provas}</section>
     <section class="hist-cartao"><h3>Presença</h3>${presencas}</section>
   </div>
