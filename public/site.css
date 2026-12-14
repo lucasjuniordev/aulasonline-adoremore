@@ -105,6 +105,8 @@ p { margin: 0; }
 .plano__preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .plano__preco b { font-size: clamp(2.4rem, 4vw, 3.2rem); font-weight: 300; font-stretch: 118%; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .plano__preco span { color: var(--apagado); }
+.plano__preco s { color: var(--apagado); font-size: 1.1rem; }
+.plano__cobranca { margin-top: -8px; color: var(--apagado); font-size: .9rem; }
 .plano ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--texto-2); }
 .plano li { display: flex; gap: 10px; }
 .plano li::before { content: ""; flex: none; width: 12px; height: 1px; margin-top: .8em; background: var(--apagado); }
