@@ -126,7 +126,7 @@ export async function rotasGravacoesAluno(req, env, url, aluno) {
   const post = req.method === 'POST';
   if (post && req.headers.get('origin') !== url.origin) return new Response('Origem inválida.', { status: 403 });
   const prod = ehProducao(req.url);
-  const volta = (m) => Response.redirect(`${url.origin}/aluno/ferramentas?aviso=${encodeURIComponent(m)}#gravar`, 303);
+  const volta = (m) => Response.redirect(`${url.origin}/aluno/gravar?aviso=${encodeURIComponent(m)}#gravar`, 303);
   const desligado = () => json({ ok: false, erro: 'O envio de gravações ainda está sendo ligado. Tente mais tarde.' }, 503);
   // Limites de quantos arquivos guardados e de quantos envios por dia. Devolve a Response de erro ou null.
   const conferirLimites = async (video) => {
@@ -270,7 +270,7 @@ export async function rotasGravacoesEquipe(req, env, url, { base, autor, modulos
     if (!ehProducao(req.url)) return volta('Prévia: nada foi salvo.');
     await env.DB.prepare("UPDATE gravacoes SET comentario = ?, comentado_por = ?, comentado_em = datetime('now'), comentario_visto = 0 WHERE id = ?").bind(comentario, autor, id).run();
     // Só o primeiro comentário avisa: corrigir o texto depois não manda outro aviso.
-    if (!g.comentario) await avisarAluno(env, req, g.aluno_id, { title: 'Gravação comentada', body: `O ${autor || 'Prof Júnior'} comentou a sua gravação. Toque para ver.`, url: '/aluno/ferramentas#gravar' });
+    if (!g.comentario) await avisarAluno(env, req, g.aluno_id, { title: 'Gravação comentada', body: `O ${autor || 'Prof Júnior'} comentou a sua gravação. Toque para ver.`, url: '/aluno/gravar#gravar' });
     if (form.get('apagar') === '1' && !g.arquivo_apagado_em) {
       const ok = await apagarArquivos(env, [g], 'revisão');
       return volta(ok ? `Comentário salvo e ${ehVideo(g.tipo) ? 'vídeo' : 'áudio'} apagado. O aluno vê o comentário na área dele.` : 'Comentário salvo. Para apagar o arquivo falta a migração 0013.');

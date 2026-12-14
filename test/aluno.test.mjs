@@ -167,7 +167,7 @@ test('prévia de PR: entra, mas não grava progresso, prova nem bloqueio', async
   assert.match(j.aviso, /Prévia/);
   assert.equal(env.DB.db.prepare('SELECT count(*) n FROM progresso').get().n, 0);
   assert.equal(env.DB.db.prepare("SELECT falhas FROM alunos WHERE login = 'maria.costa'").get().falhas, 0);
-  assert.match(await (await ir(env, `${PREVIA}/aluno/ferramentas`, { cookie })).text(), /Groove e metrônomo/); // na Bateria, o metrônomo é uma aba do Groove
+  assert.match(await (await ir(env, `${PREVIA}/aluno/gravar`, { cookie })).text(), /<h1 class="titulo">Gravar<\/h1>/);
 });
 
 test('domínios antigos mandam /aluno para o novo; arquivos da área do aluno são estáticos', async () => {
@@ -282,7 +282,7 @@ test('admin/conteudo: vê as páginas do aluno de qualquer módulo, com gabarito
   assert.match(h, /Gabarito/);
   assert.equal((h.match(/opcao--certa/g) || []).length, provaDo('Teclado', 'teclado-p1').perguntas.length);
   assert.doesNotMatch(h, /Entregar prova/);
-  assert.match(await (await admin('/admin/conteudo/ferramentas?modulo=Baixo')).text(), /<h3 class="notas__sub">No braço<\/h3>/);
+  assert.match(await (await admin('/admin/conteudo/gravar?modulo=Baixo')).text(), /<h1 class="titulo">Gravar<\/h1>/);
   assert.match(await (await admin('/admin/conteudo?modulo=Flauta')).text(), /<h1>Violão<\/h1>/); // módulo inválido cai no primeiro
   assert.equal(env.DB.db.prepare('SELECT count(*) n FROM progresso').get().n, 0);
 });
@@ -337,10 +337,9 @@ test('calendário: sábados de 2026 e 2027, aula cancelada ou online, e o aviso 
   assert.equal((await admin('/admin/aulas/dia', { data: '2026-12-04', tipo: 'cancelada' })).headers.get('location').includes('inv%C3%A1lido'), true); // sexta não
 });
 
-test('aula 1 com as palavras do professor, jogos, acordes nos exercícios e ferramentas novas', async () => {
+test('aula 1 com as palavras do professor e acordes nos exercícios', async () => {
   const { ENCONTROS } = await import('../src/encontros.js');
-  const { jogosDo, quizAula1 } = await import('../src/jogos.js');
-  const { paginaJogos, paginaFerramentas, paginaAulas } = await import('../src/aluno.js');
+  const { paginaAulas } = await import('../src/aluno.js');
   const tudo = JSON.stringify(ENCONTROS);
   assert.match(tudo, /Melodia é o solo, o que dá para cantarolar/);
   assert.match(tudo, /Harmonia é a base/);
@@ -351,30 +350,6 @@ test('aula 1 com as palavras do professor, jogos, acordes nos exercícios e ferr
   assert.doesNotMatch(fonte, /anular/i);
   assert.match(fonte, /anelar/);
 
-  for (const m of NOMES_MODULOS) {
-    const quiz = quizAula1(m);
-    assert.ok(quiz.length >= 8, m);
-    for (const q of quiz) assert.ok(q.certa >= 0 && q.certa < q.opcoes.length && q.explica, `${m}: ${q.p}`);
-    const aluno = { id: 1, nome: 'Teste', login: 't', modulo: m };
-    const h = paginaJogos(aluno);
-    // o Treino livre entrou na trilha: as fases usam os mesmos geradores, e o quiz da aula é o desafio final
-    assert.doesNotMatch(h, /Treino livre|id="jogos-dados"|id="palco"/, m);
-    const trilha = JSON.parse(h.match(/id="trilha-dados">([\s\S]*?)<\/script>/)[1]).trilha;
-    const gens = new Set(trilha.fases.flatMap((f) => [...f.fontes.filter((x) => x.gerador).map((x) => x.gerador), ...(f.roteiro || [])]));
-    for (const j of jogosDo(m).filter((x) => !['quiz', 'ordem'].includes(x.tipo))) assert.ok(gens.has(({ pecas: "parte-toque", tecla: "tecla-branca" })[j.tipo] || j.tipo), `${m}: ${j.tipo} na trilha`);
-    assert.ok(trilha.fases.some((f) => f.desafio && f.fontes.some((x) => x.perguntas?.length >= 8)), m);
-    const f = paginaFerramentas(aluno);
-    assert.match(f, /id="modo-treino"/, m); // o cronômetro virou o Modo treino, no topo
-    assert.doesNotMatch(f, /id="cronometro"/, m);
-    if (m === 'Bateria') assert.match(f, /data-groove/);
-    else assert.match(f, /role="tab"[^>]*>Troca de acordes</, m); // a troca é uma aba do Metrônomo
-    // ferramentas unidas: nenhuma das antigas aparece sozinha
-    for (const id of ['troca', 'confere', 'notas-braco', 'cronometro']) assert.doesNotMatch(f, new RegExp(`<section[^>]*id="${id}"`), `${m}: ${id}`);
-    assert.ok((f.match(/<section class="cartao ferramenta"/g) || []).length <= 5, `${m}: ferramentas demais`);
-  }
-  assert.ok(jogosDo('Teclado').some((j) => j.tipo === 'tecla'));
-  assert.ok(jogosDo('Baixo').some((j) => j.tipo === 'casas'));
-  assert.ok(jogosDo('Bateria').some((j) => j.tipo === 'pecas'));
   // exercício que cita acorde mostra o desenho
   const h = paginaAulas({ id: 1, nome: 'T', login: 't', modulo: 'Violão' });
   const troca = h.slice(h.indexOf('Troca Em ↔ Am'), h.indexOf('Troca Em ↔ Am') + 3000);
@@ -466,44 +441,6 @@ test('professor: cadastro no admin, login com e-mail e telefone, e só a turma d
   assert.equal((await entrarProf('robson@exemplo.com', '61987654321')).status, 401);
 });
 
-test('trilha estilo Duolingo: fases, XP, ofensiva e gravação', async () => {
-  const { trilhaDo, resumoJogos } = await import('../src/jogos.js');
-  for (const m of NOMES_MODULOS) {
-    const t = trilhaDo(m);
-    assert.ok(t.fases.length >= 5 && t.fases.at(-1).desafio, m);
-    assert.equal(new Set(t.fases.map((f) => f.id)).size, t.fases.length, m);
-    for (const f of t.fases) for (const x of f.fontes) (x.perguntas || []).forEach((q) => assert.ok(q && q.opcoes[q.certa] !== undefined, `${m} ${f.id}`));
-  }
-  const r = resumoJogos([
-    { fase: 'a1-notas', xp: 85, concluida: 1, feita_em: '2026-11-28 20:00:00' },
-    { fase: 'a1-cifras', xp: 80, concluida: 1, feita_em: '2026-11-27 12:00:00' },
-  ], new Date('2026-11-29T15:00:00Z'));
-  assert.deepEqual([r.xp, r.ofensiva, r.jogouHoje], [165, 2, false]);
-  assert.equal(resumoJogos([{ fase: 'a1-notas', xp: 10, concluida: 1, feita_em: '2026-11-20 12:00:00' }], new Date('2026-11-29T15:00:00Z')).ofensiva, 0);
-
-  const env = ambiente();
-  await criarAcessos(env);
-  const { cookie } = await entrar(env, PROD, 'heitor.almeida', '61988887777');
-  const pag = await (await ir(env, `${PROD}/aluno/jogos`, { cookie })).text();
-  const dados = JSON.parse(pag.match(/<script type="application\/json" id="trilha-dados">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(dados.trilha.fases[0].id, 'a1-notas');
-  assert.equal(dados.salvar, '/aluno/jogos/fase');
-  let j = await (await ir(env, `${PROD}/aluno/jogos/fase`, { metodo: 'POST', dados: { fase: 'a1-notas', acertos: 8, total: 8, xp: 85 }, cookie, json: true })).json();
-  assert.equal(j.ok, true);
-  assert.equal(j.resumo.xp, 85 + 10); // XP da fase e a missão "Conclua uma fase da trilha"
-  assert.deepEqual(j.motivacao.cumpriu, ['Conclua uma fase da trilha']);
-  assert.deepEqual(j.resumo.feitas, ['a1-notas']);
-  assert.equal(j.resumo.ofensiva, 1);
-  j = await (await ir(env, `${PROD}/aluno/jogos/fase`, { metodo: 'POST', dados: { fase: 'a1-notas', acertos: 8, total: 8, xp: 99999 }, cookie, json: true })).json();
-  assert.equal(j.ok, false); // XP impossível
-  j = await (await ir(env, `${PROD}/aluno/jogos/fase`, { metodo: 'POST', dados: { fase: 'bateria-x', acertos: 1, total: 8, xp: 10 }, cookie, json: true })).json();
-  assert.equal(j.ok, false); // fase de outro módulo
-  const { cookie: cp } = await entrar(env, PREVIA, 'heitor.almeida', '61988887777');
-  j = await (await ir(env, `${PREVIA}/aluno/jogos/fase`, { metodo: 'POST', dados: { fase: 'a1-cifras', acertos: 8, total: 8, xp: 80 }, cookie: cp, json: true })).json();
-  assert.match(j.aviso, /Prévia/);
-  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM jogos_partidas').get().n, 1);
-});
-
 test('sugestões no modo revisão e professor que revisa todos os instrumentos', async () => {
   const env = ambiente();
   await criarAcessos(env);
@@ -565,85 +502,10 @@ test('sugestões no modo revisão e professor que revisa todos os instrumentos',
   assert.equal((await ir(env, `${ADMIN}/admin/sugestoes`)).status, 404);
 });
 
-test('fliperama: ritmo, relâmpago (com verdadeiro ou falso) e memória de som, com dados válidos por instrumento', async () => {
-  const { arcadeDo } = await import('../src/jogos.js');
-  const { paginaJogos } = await import('../src/aluno.js');
-  const js = readFileSync(new URL('../public/aluno/arcade.js', import.meta.url), 'utf8');
-  for (const modulo of NOMES_MODULOS) {
-    const a = arcadeDo(modulo);
-    assert.equal(a.pares, undefined); assert.equal(a.palavras, undefined); // a memória agora é de som e a forca saiu
-    assert.ok(a.vf.length >= 6); // as cartas de verdadeiro ou falso vão para o Quiz relâmpago
-    for (const v of a.vf) assert.equal(typeof v[1], 'boolean');
-    const n = a.ritmo.pistas.length;
-    assert.ok(n >= 3 && n <= 8); // melodia: Dó a Dó agudo (8); bateria: 3
-    assert.ok(a.ritmo.musicas.length >= 3);
-    for (const mu of a.ritmo.musicas) {
-      assert.ok(mu.bpm > 40 && mu.notas.length > 8, mu.nome);
-      for (let i = 0; i < mu.notas.length; i++) {
-        const [b, p] = mu.notas[i];
-        assert.ok(p >= 0 && p < n, `${mu.nome}: pista ${p}`);
-        if (i) assert.ok(b >= mu.notas[i - 1][0], `${mu.nome}: fora de ordem`);
-      }
-    }
-    assert.ok(a.relampago.length >= 6);
-    const h = paginaJogos({ id: 1, nome: 'Teste', modulo, login: 't' }, []);
-    assert.match(h, /id="arcade-dados"/);
-    const fl = h.match(/<section class="fliperama" [\s\S]*?<\/section>/)[0];
-    assert.deepEqual([...fl.matchAll(/data-arcade="([a-z]+)"/g)].map((x) => x[1]), ['ritmo', 'relampago', 'memoria'], modulo);
-    assert.match(fl, /Memória de som/);
-    for (const id of ['forca', 'vf', 'toque', 'ditado']) assert.doesNotMatch(h, new RegExp(`data-arcade="${id}"`), `${modulo}: ${id}`);
-    assert.doesNotMatch(h, /<button[^>]*fl-cartao[^>]*>(?:(?!<\/button>).)*<button/s, 'botão dentro de botão');
-  }
-  // o relâmpago mistura o verdadeiro ou falso; a memória toca sons (notas e acordes, ou peças da bateria)
-  assert.match(js, /Verdadeiro ou falso\?/);
-  assert.match(js, /function sonsDaMemoria/);
-  for (const id of ['forca', 'vf', 'toque', 'ditado']) assert.doesNotMatch(js, new RegExp(`const JOGOS = \\{[^}]*\\b${id}\\b`), id);
-});
-
-test('histórico: partidas do fliperama e do treino no banco, aulas abertas, linha do tempo e recordes', async () => {
-  const { validarPlacar, recordesDe, montarHistorico } = await import('../src/historico.js');
-  // validação do placar
-  assert.deepEqual(validarPlacar('Violão', { jogo: 'fliperama:memoria', valor: '12', estrelas: '2' }), { jogo: 'fliperama:memoria', valor: 12, total: null, erros: null, estrelas: 2 });
-  assert.equal(validarPlacar('Violão', { jogo: 'fliperama:memoria', valor: '3' }), null); // menos de 6 jogadas é impossível
-  assert.equal(validarPlacar('Violão', { jogo: 'fliperama:ouvido', valor: '13', total: '12' }), null); // mais acertos que rodadas
-  for (const j of ['fliperama:vf', 'fliperama:forca', 'fliperama:toque', 'fliperama:ditado', 'treino:quiz']) assert.equal(validarPlacar('Violão', { jogo: j, valor: '5', total: '10' }), null, j); // jogos que saíram
-  assert.equal(validarPlacar('Violão', { jogo: 'fliperama:ritmo-groove', valor: '100' }), null); // música da bateria
-  assert.ok(validarPlacar('Bateria', { jogo: 'fliperama:ritmo-groove', valor: '100' }));
-  // rudimentos do Segure o tempo: só na bateria, de 0 a 100%
-  for (const r of ['simples', 'duplo', 'paradiddle']) assert.ok(validarPlacar('Bateria', { jogo: `fliperama:microfone-${r}`, valor: '80' }), r);
-  assert.equal(validarPlacar('Bateria', { jogo: 'fliperama:microfone-paradiddle', valor: '101' }), null);
-  assert.equal(validarPlacar('Violão', { jogo: 'fliperama:microfone-simples', valor: '80' }), null);
-  assert.equal(validarPlacar('Violão', { jogo: 'treino:ordem', valor: '85', erros: '0' }), null); // o Treino livre entrou na trilha
-  assert.equal(validarPlacar('Violão', { jogo: 'nada', valor: '1' }), null);
-  // recorde: menor é melhor na memória; no tempo só vale sem erro
-  const r = recordesDe([
-    { jogo: 'fliperama:memoria', valor: 14, feita_em: '2026-11-29 10:00:00' },
-    { jogo: 'fliperama:memoria', valor: 9, feita_em: '2026-11-29 11:00:00' },
-    { jogo: 'treino:ordem', valor: 40, erros: 2, feita_em: '2026-11-29 10:00:00' },
-    { jogo: 'treino:ordem', valor: 70, erros: 0, feita_em: '2026-11-29 10:05:00' },
-  ]);
-  assert.deepEqual([r['fliperama:memoria'].valor, r['fliperama:memoria'].vezes, r['treino:ordem'].valor], [9, 2, 70]);
-
+test('histórico: aulas abertas, exercícios, presença e linha do tempo', async () => {
   const env = ambiente();
   await criarAcessos(env);
   const { cookie } = await entrar(env, PROD, 'heitor.almeida', '61988887777');
-  const placar = (dados, base = PROD, c = cookie) => ir(env, `${base}/aluno/jogos/placar`, { metodo: 'POST', dados, cookie: c, json: true }).then((x) => x.json());
-  let j = await placar({ jogo: 'fliperama:memoria', valor: 14, estrelas: 1 });
-  assert.deepEqual({ ...j, motivacao: undefined }, { ok: true, recorde: { valor: 14, total: null }, motivacao: undefined });
-  assert.match(j.motivacao.missoesHTML, /data-missoes/);
-  j = await placar({ jogo: 'fliperama:memoria', valor: 9, estrelas: 3 });
-  assert.equal(j.recorde.valor, 9);
-  j = await placar({ jogo: 'fliperama:memoria', valor: 20 });
-  assert.equal(j.recorde.valor, 9); // pior partida não tira o recorde
-  assert.equal((await placar({ jogo: 'treino:quiz', valor: 7, total: 9 })).ok, false); // o Treino livre saiu
-  assert.equal((await placar({ jogo: 'fliperama:vf', valor: 9, total: 10 })).ok, false); // entrou no Quiz relâmpago
-  assert.equal((await placar({ jogo: 'fliperama:genius-mic', valor: 7, estrelas: 2 })).recorde.valor, 7); // Genius no instrumento
-  assert.equal((await ir(env, `${PROD}/aluno/jogos/placar`, { metodo: 'POST', dados: { jogo: 'fliperama:memoria', valor: 9 } })).status, 303); // sem login
-  // o recorde do banco vai para a página dos jogos (vale em qualquer aparelho)
-  const pag = await (await ir(env, `${PROD}/aluno/jogos`, { cookie })).text();
-  const arcade = JSON.parse(pag.match(/<script type="application\/json" id="arcade-dados">([\s\S]*?)<\/script>/)[1]);
-  assert.deepEqual([arcade.recordes.memoria.valor, arcade.placar, arcade.recordes['genius-mic'].valor], [9, '/aluno/jogos/placar', 7]);
-  assert.doesNotMatch(pag, /id="jogos-dados"/);
   // aula de sábado aberta: conta as vezes por versão
   const vista = (dados) => ir(env, `${PROD}/aluno/aula/vista`, { metodo: 'POST', dados, cookie, json: true }).then((x) => x.json());
   assert.equal((await vista({ encontro: 'aula-2026-11-28', versao: 'resumo' })).ok, true);
@@ -654,19 +516,15 @@ test('histórico: partidas do fliperama e do treino no banco, aulas abertas, lin
   assert.match(await (await ir(env, `${PROD}/aluno`, { cookie })).text(), /data-vista="\/aluno\/aula\/vista"[\s\S]*data-encontro="aula-2026-11-28"[\s\S]*data-versao="completo"/);
   // prévia: responde, mas não grava nada
   const { cookie: cp } = await entrar(env, PREVIA, 'heitor.almeida', '61988887777');
-  assert.match((await placar({ jogo: 'fliperama:memoria', valor: 6 }, PREVIA, cp)).aviso, /Prévia/);
   assert.match((await ir(env, `${PREVIA}/aluno/aula/vista`, { metodo: 'POST', dados: { encontro: 'aula-2026-11-28', versao: 'resumo' }, cookie: cp, json: true }).then((x) => x.json())).aviso, /Prévia/);
-  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM placares').get().n, 4);
 
   // histórico do aluno em /aluno/conta: resumo, linha do tempo, recordes, provas e presença
   const heitor = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'heitor.almeida'").get().id;
   env.DB.db.prepare("INSERT INTO presencas (aluno_id, data, status) VALUES (?, '2026-11-28', 'presente')").run(heitor);
   await ir(env, `${PROD}/aluno/progresso`, { metodo: 'POST', dados: { item: 'violao-1-postura', feito: '1' }, cookie, json: true });
-  await ir(env, `${PROD}/aluno/jogos/fase`, { metodo: 'POST', dados: { fase: 'a1-notas', acertos: 8, total: 8, xp: 85 }, cookie, json: true });
-  // partidas de antes da mudança (Treino livre) continuam no histórico
-  env.DB.db.prepare("INSERT INTO placares (aluno_id, modulo, jogo, valor, erros, feita_em) VALUES (?, 'Violão', 'treino:ordem', 63, 0, '2026-11-29 09:00:00')").run(heitor);
   const conta = await (await ir(env, `${PROD}/aluno/conta`, { cookie })).text();
-  for (const t of ['Linha do tempo', 'Recordes', 'Jogou <b>Memória de som</b>', 'Genius no instrumento', 'recorde</span>', 'Abriu o resumo da <b>aula 1</b>', '(2 vezes)', 'Fez o exercício <b>Postura</b>', 'Concluiu a fase <b>As 7 notas</b>', 'Aula de 28/11: <b>Presente</b>', 'Notas em ordem', '6,3 s', '/historico.css', 'Trocar a senha']) assert.ok(conta.includes(t), t);
+  for (const t of ['Linha do tempo', 'Abriu o resumo da <b>aula 1</b>', '(2 vezes)', 'Fez o exercício <b>Postura</b>', 'Aula de 28/11: <b>Presente</b>', '/historico.css', 'Trocar a senha']) assert.ok(conta.includes(t), t);
+  for (const t of ['Recordes', 'XP', 'partidas', 'Missões']) assert.ok(!conta.includes(`<h3>${t}</h3>`) && !conta.includes(`<span>${t}</span>`), t);
   // o total conta as aulas de sábado que já aconteceram (hoje em diante entra a aula 2, de 05/12)
   const { encontrosDo } = await import('../src/encontros.js');
   const dadas = encontrosDo('Violão').filter((e) => e.data <= new Date().toISOString().slice(0, 10)).length;
@@ -679,7 +537,7 @@ test('histórico: partidas do fliperama e do treino no banco, aulas abertas, lin
   assert.match(await (await adm('/admin/alunos')).text(), new RegExp(`/admin/alunos/historico\\?id=${heitor}`));
   const h = await (await adm(`/admin/alunos/historico?id=${heitor}`)).text();
   assert.match(h, /Heitor Rafael Fernandes Almeida/);
-  assert.match(h, /Jogou <b>Memória de som<\/b>/);
+  assert.match(h, /Fez o exercício <b>Postura<\/b>/);
   assert.equal((await adm('/admin/alunos/historico?id=999')).status, 303);
 
   // professor: só o histórico dos alunos dos instrumentos dele
@@ -828,215 +686,6 @@ test('o G maiúsculo vem de uma fonte própria (na Chillax ele parece um C), e s
   assert.ok(readdirSync(new URL('../public/fontes/', import.meta.url)).includes('OFL-Outfit.txt'), 'falta a licença da fonte');
 });
 
-test('ritmo: músicas novas cabem nas pistas, têm id único e entram no placar', async () => {
-  const { arcadeDo } = await import('../src/jogos.js');
-  const { validarPlacar } = await import('../src/historico.js');
-  const { pistas, musicas } = arcadeDo('Teclado').ritmo;
-  assert.ok(musicas.length >= 8);
-  assert.equal(new Set(musicas.map((m) => m.id)).size, musicas.length);
-  for (const m of musicas) {
-    assert.ok(m.notas.length >= 10, m.id);
-    for (const [t, p] of m.notas) assert.ok(Number.isFinite(t) && t >= 0 && p >= 0 && p < pistas.length, `${m.id}: nota fora das pistas`);
-    for (let i = 1; i < m.notas.length; i++) assert.ok(m.notas[i][0] > m.notas[i - 1][0], `${m.id}: notas fora de ordem`);
-    assert.ok(validarPlacar('Teclado', { jogo: `fliperama:ritmo-${m.id}`, valor: '1200' }), m.id);
-  }
-  for (const id of ['do-re-mi-fa', 'carneirinho', 'ponte', 'sino', 'santos']) assert.ok(musicas.some((m) => m.id === id), id);
-  // o clique do metrônomo tem volume escolhido pelo aluno e acento no 1º tempo
-  const js = readFileSync(new URL('../public/aluno/arcade.js', import.meta.url), 'utf8');
-  assert.match(js, /const CLIQUE = \{ sem: .*baixo: .*normal: .*alto: /);
-  assert.match(js, /clique\(t0 \+ k \* seg, k % 4 === 0\)/);
-});
-
-test('sala de som: ouvido, genius e o jogo de cada instrumento, com dados, cartões e placar', async () => {
-  const { arcadeDo } = await import('../src/jogos.js');
-  const { validarPlacar, catalogoJogos } = await import('../src/historico.js');
-  const { paginaJogos } = await import('../src/aluno.js');
-  const js = readFileSync(new URL('../public/aluno/arcade.js', import.meta.url), 'utf8');
-  const ESPERADO = { Violão: 'batida', Guitarra: 'batida', Baixo: 'linha', Teclado: 'guiado', Bateria: 'groove' };
-  for (const [modulo, especial] of Object.entries(ESPERADO)) {
-    const { som, ritmo } = arcadeDo(modulo);
-    assert.equal(som.especial.id, especial, modulo);
-    assert.equal(som.genius.length, 4, `${modulo}: 4 posições no Genius`);
-    // o Genius acende posições do desenho: notas diferentes (o microfone precisa saber qual foi) e que existem no desenho
-    if (som.tipo !== 'bateria') {
-      assert.equal(new Set(som.genius.map((x) => x % 12)).size, 4, `${modulo}: notas repetidas no Genius`);
-      const posicoes = som.tipo === 'teclado' ? [...Array(som.ate - som.de + 1)].map((_, k) => som.de + k) : som.cordas.flatMap((c) => [...Array(som.casas + 1)].map((_, k) => c.midi + k));
-      for (const x of som.genius) assert.equal(posicoes.filter((y) => y === x).length, 1, `${modulo}: ${x} no desenho`);
-    } else for (const x of som.genius) assert.ok(som.pecas.includes(x));
-    // os cartões da Sala de som, e cada um abre um jogo que existe no arcade.js
-    const h = paginaJogos({ modulo, nome: 'Ana', login: 'ana' }, [], []);
-    const sala = h.match(/<section class="fliperama sala-som"[\s\S]*?<\/section>/)[0];
-    const ids = [...sala.matchAll(/data-arcade="([a-z]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(ids, ['ouvido', 'genius', especial, ...som.desafios.jogos], modulo);
-    for (const id of ids) assert.match(js, new RegExp(`const JOGOS = \\{[^}]*\\b${id}\\b`), `${id} sem jogo no arcade.js`);
-    // placar de todos os jogos novos é aceito
-    const cat = catalogoJogos(modulo);
-    assert.ok(validarPlacar(modulo, { jogo: 'fliperama:ouvido', valor: '10', total: '12' }));
-    assert.ok(validarPlacar(modulo, { jogo: 'fliperama:genius', valor: '12' }));
-    assert.equal(Boolean(validarPlacar(modulo, { jogo: 'fliperama:genius-mic', valor: '6' })), modulo !== 'Bateria'); // Genius no instrumento
-    assert.equal(validarPlacar(modulo, { jogo: 'fliperama:toque', valor: '10', total: '10' }), null); // entrou no Genius
-    assert.equal(validarPlacar(modulo, { jogo: 'fliperama:ouvido', valor: '13', total: '12' }), null);
-    // o Ritmo também no instrumento, música por música
-    for (const m of ritmo.musicas) assert.ok(cat[`fliperama:ritmo-mic-${m.id}`]?.mic, `${modulo}: ritmo-mic-${m.id}`);
-    const e = som.especial;
-    if (e.musicas) {
-      assert.ok(e.musicas.length >= 3);
-      for (const m of e.musicas) {
-        assert.ok(cat[`fliperama:${e.id}-${m.id}`], m.id);
-        for (const [t, p] of m.notas) assert.ok(t >= 0 && p >= 0 && p < e.pistas.length, `${e.id}-${m.id}: pista`);
-      }
-    }
-    if (e.id === 'guiado') { assert.ok(validarPlacar(modulo, { jogo: 'fliperama:guiado', valor: '95' })); assert.ok(ritmo.pistas.every((p) => p.midi >= som.de && p.midi <= som.ate), 'teclado cobre as 8 notas'); }
-    if (e.id === 'groove') {
-      assert.ok(e.grooves.length >= 5);
-      for (const g of e.grooves) for (const l of ['chimbal', 'caixa', 'bumbo']) assert.ok(g[l].every((k) => Number.isInteger(k) && k >= 0 && k < 8), `${g.titulo}: ${l}`);
-      assert.ok(validarPlacar(modulo, { jogo: 'fliperama:groove', valor: '6' }));
-    }
-    if (som.tipo === 'corda' || som.tipo === 'baixo') assert.ok(som.cordas.length === (som.tipo === 'baixo' ? 4 : 6) && som.casas >= 3);
-  }
-  // o jogo de um instrumento não vale no outro
-  assert.equal(validarPlacar('Teclado', { jogo: 'fliperama:groove', valor: '3' }), null);
-  assert.equal(validarPlacar('Bateria', { jogo: 'fliperama:batida-pop', valor: '300' }), null);
-  // músicas com 8 notas (Si e Dó agudo) no Ritmo
-  const mus = arcadeDo('Violão').ritmo.musicas;
-  for (const id of ['escala-completa', 'kumbaya', 'susana', 'ninar', 'graca']) assert.ok(mus.some((m) => m.id === id), id);
-  assert.ok(mus.some((m) => m.notas.some(([, p]) => p === 7)), 'alguma música usa o Dó agudo');
-});
-
-test('jogos no instrumento: tirar de ouvido, toque o acorde e segure o tempo, sempre com a opção na tela', async () => {
-  const { arcadeDo, FIGURAS } = await import('../src/jogos.js');
-  const { validarPlacar, catalogoJogos } = await import('../src/historico.js');
-  const js = readFileSync(new URL('../public/aluno/arcade.js', import.meta.url), 'utf8');
-  const ESPERADO = { Violão: ['ouvir', 'acorde'], Guitarra: ['ouvir', 'acorde'], Baixo: ['ouvir'], Teclado: ['ouvir', 'acorde'], Bateria: ['microfone'] };
-  for (const [modulo, jogos] of Object.entries(ESPERADO)) {
-    const { som } = arcadeDo(modulo), d = som.desafios;
-    assert.deepEqual(d.jogos, jogos, modulo);
-    // ritmos do Ouvido (era o Ditado): cada compasso soma 4 tempos, com figuras conhecidas
-    for (const nivel of d.ditados) for (const c of nivel) assert.equal(c.reduce((t, f) => t + FIGURAS[f].tempos, 0), 4, `${modulo}: ${c.join(' ')}`);
-    assert.equal(d.ditados.length, 3);
-    if (jogos.includes('acorde')) {
-      assert.ok(d.acordes.length >= 6, `${modulo}: acordes`);
-      for (const a of d.acordes) {
-        if (a.desenho) { assert.match(a.desenho, /^[x0-4]{6}$/); assert.ok([...a.desenho].filter((c) => c !== 'x').length >= 3); }
-        else { assert.equal(a.pcs.length, 3); for (const pc of a.pcs) assert.ok([...Array(som.ate - som.de + 1)].some((_, k) => (som.de + k) % 12 === pc), `${a.id}: tecla ${pc} fora do teclado`); }
-      }
-      // no instrumento (o microfone reconhece maior, menor e com quinta) e na tela (monte o acorde)
-      assert.ok(d.acordes.filter((a) => /^[A-G](#|b)?(m|5)?$/.test(a.id)).length >= 4, `${modulo}: acordes que o microfone reconhece`);
-      assert.ok(validarPlacar(modulo, { jogo: 'fliperama:acorde-mic', valor: '5', total: '6' }));
-      assert.ok(validarPlacar(modulo, { jogo: 'fliperama:acorde', valor: '5', total: '6' }));
-    } else assert.equal(validarPlacar(modulo, { jogo: 'fliperama:acorde-mic', valor: '5', total: '6' }), null);
-    assert.equal(validarPlacar(modulo, { jogo: 'fliperama:ditado', valor: '7', total: '8' }), null); // entrou no Ouvido
-    assert.equal(Boolean(validarPlacar(modulo, { jogo: 'fliperama:microfone', valor: '88' })), modulo === 'Bateria');
-    assert.equal(Boolean(validarPlacar(modulo, { jogo: 'fliperama:ouvir-mic', valor: '420' })), jogos.includes('ouvir'));
-    assert.equal(Boolean(validarPlacar(modulo, { jogo: 'fliperama:ouvir', valor: '420' })), jogos.includes('ouvir'));
-    // os jogos no instrumento ficam marcados (missão e medalha do microfone)
-    const cat = catalogoJogos(modulo);
-    for (const [k, def] of Object.entries(cat)) if (/-mic(-|$)|:microfone$/.test(k)) assert.ok(def.mic, k);
-  }
-  // cada jogo que escuta tem a escolha "No instrumento" / "Na tela" e usa a mesma escuta de notas
-  for (const f of ['function genius()', 'function ouvir()', 'function acorde()']) {
-    const corpoF = js.slice(js.indexOf(f), js.indexOf('\n  }\n', js.indexOf(f)));
-    assert.match(corpoF, /escolherModo\(/, f);
-  }
-  assert.match(js, /function escutarNotas/);
-  assert.match(js, /name="rt-modo"/); // Ritmo: na tela ou no instrumento
-  assert.match(js, /window\.ACORDE/);
-  // o violão tem os 4 acordes da aula 1 no Toque o acorde
-  const v = arcadeDo('Violão').som.desafios.acordes.map((a) => a.id);
-  for (const id of ['G', 'D', 'Em', 'C']) assert.ok(v.includes(id), id);
-});
-
-test('motivação: missões do dia, XP, nível, medalhas e desafio da semana com placar da turma', async () => {
-  const M = await import('../src/motivacao.js');
-  // Missões: a fase da trilha sempre primeiro; as outras duas iguais para o mesmo aluno e dia, e mudam com o dia.
-  const a = M.missoesDoDia(7, '2026-11-29'), b = M.missoesDoDia(7, '2026-11-29');
-  assert.equal(a[0].id, 'fase');
-  assert.equal(a.length, 3);
-  assert.deepEqual(a.map((m) => m.id), b.map((m) => m.id));
-  const dias = Array.from({ length: 14 }, (_, i) => M.missoesDoDia(7, `2026-12-${String(i + 1).padStart(2, '0')}`).map((m) => m.id).join());
-  assert.ok(new Set(dias).size > 3);
-  // Nível: 100, 300, 600, 1000.
-  assert.deepEqual([0, 99, 100, 299, 300, 1000].map((x) => M.nivelDe(x).n), [1, 1, 2, 2, 3, 5]);
-  // Semana: começa na segunda, rodízio fixo, limites em UTC (meia-noite de Brasília = 03:00).
-  const s = M.desafioDaSemana('2026-11-29');
-  assert.deepEqual([s.segunda, s.domingo, s.de, s.ate, s.jogo], ['2026-11-23', '2026-11-29', '2026-11-23 03:00:00', '2026-11-30 03:00:00', 'fliperama:genius']);
-  assert.equal(M.desafioDaSemana('2026-11-30').jogo, 'fliperama:relampago');
-  assert.equal(M.desafioDaSemana('2026-12-21').jogo, 'fliperama:genius'); // rodízio de 4: Genius, Relâmpago, Ouvido e Memória de som
-  assert.equal(M.desafioDaSemana('2026-12-14').jogo, 'fliperama:memoria');
-
-  // Estado: um dia com as 3 missões cumpridas.
-  const aluno = { id: 7, modulo: 'Violão', nome: 'Ana Clara', idade: 14 };
-  const dia = '2026-11-29', ms = M.missoesDoDia(7, dia).map((m) => m.id);
-  const placares = [{ id: 1, jogo: 'fliperama:genius', valor: 11, total: null, estrelas: 3, feita_em: '2026-11-29 13:00:00' }];
-  const extra = { sala: 'fliperama:ouvido', fliperama: 'fliperama:memoria', ritmo: 'fliperama:ritmo-ode', estrelas: 'fliperama:relampago', memoria: 'fliperama:memoria', desafio: 'fliperama:genius-mic', semana: 'fliperama:genius', genius: 'fliperama:genius' };
-  for (const id of ms.slice(1)) for (let i = 0; i < 2; i++) placares.push({ id: placares.length + 1, jogo: extra[id], valor: 5, total: 10, estrelas: 3, feita_em: '2026-11-29 14:00:00' });
-  const dados = { partidas: [{ id: 1, fase: 'a1-notas', xp: 85, concluida: 1, feita_em: '2026-11-29 12:00:00' }], placares, presencas: [], progresso: [], provas: [{ acertos: 10, total: 10 }] };
-  const e = M.estadoMotivacao(aluno, dados, new Date('2026-11-29T20:00:00Z'));
-  assert.ok(e.missoes.every((m) => m.feita));
-  assert.equal(e.xp, 85 + 3 * M.XP_MISSAO + M.XP_DIA_COMPLETO);
-  const ganhas = e.medalhas.filter((m) => m.ganha).map((m) => m.id);
-  for (const id of ['dia-completo', 'genius-10', 'prova-10', 'tres-estrelas']) assert.ok(ganhas.includes(id), id);
-  assert.ok(!ganhas.includes('ofensiva-3'));
-  assert.match(M.missoesHTML(e), /3 de 3/);
-  assert.match(M.medalhasHTML(e), /medalha--ganha/);
-  // Ofensiva: a maior sequência de dias com fase concluída.
-  const seq = ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-25'].map((d, i) => ({ id: i, fase: 'a1-notas', xp: 10, concluida: 1, feita_em: `${d} 15:00:00` }));
-  assert.ok(M.estadoMotivacao(aluno, { partidas: seq }).medalhas.find((m) => m.id === 'ofensiva-3').ganha);
-
-  // Apelido
-  assert.deepEqual(M.validarApelido('  Ana   Rock '), { apelido: 'Ana Rock' });
-  assert.deepEqual(M.validarApelido(''), { apelido: null });
-  assert.ok(M.validarApelido('a').erro);
-  assert.ok(M.validarApelido('<b>oi</b>').erro);
-  assert.ok(M.validarApelido('61999990000').erro);
-
-  // Placar: adulto aparece pelo primeiro nome; menor só se escolher; nomes repetidos ganham a inicial;
-  // quem está escondido se vê ("só você vê") e some para os outros.
-  const def = { melhor: 'maior', fmt: (v) => `seq ${v}` };
-  const alunos = [
-    { id: 1, nome: 'Pedro Souza', idade: 30 }, { id: 2, nome: 'Pedro Lima', idade: 25 },
-    { id: 3, nome: 'Davi Rocha', idade: 12 }, { id: 4, nome: 'Bia Melo', idade: 13, placar_mostrar: 1, apelido: 'Bia do Teclado' },
-    { id: 5, nome: 'Carla Dias', idade: 40, placar_mostrar: 0 },
-  ];
-  const pl = [[1, 8], [2, 6], [3, 12], [4, 9], [5, 7], [1, 10]].map(([id, v], i) => ({ aluno_id: id, valor: v, total: null, feita_em: `2026-11-2${i % 9} 12:00:00` }));
-  const visto = (eu) => M.montarPlacar(def, pl, alunos, eu).map((l) => `${l.pos}:${l.nome}${l.escondido ? '*' : ''}`);
-  assert.deepEqual(visto(1), ['1:Pedro S.', '2:Bia do Teclado', '3:Pedro L.']);
-  assert.deepEqual(visto(3), ['1:Davi*', '1:Pedro S.', '2:Bia do Teclado', '3:Pedro L.']);
-  assert.deepEqual(visto(5), ['1:Pedro S.', '2:Bia do Teclado', '3:Carla*', '3:Pedro L.']);
-  const html = M.semanaHTML({ ...s, def, linhas: M.montarPlacar(def, pl, alunos, 3) }, { modulo: 'Violão' });
-  assert.match(html, /só você vê/);
-  assert.doesNotMatch(html, /Davi/);
-  assert.doesNotMatch(html, /Rocha|Souza|Carla/);
-
-  // Na área do aluno: Jogos mostra missões e desafio; Eu mostra nível, medalhas e o formulário do placar.
-  const env = ambiente();
-  await criarAcessos(env);
-  const { cookie } = await entrar(env, PROD, 'heitor.almeida', '61988887777');
-  const jogos = await (await ir(env, `${PROD}/aluno/jogos`, { cookie })).text();
-  assert.match(jogos, /Missões do dia/);
-  assert.match(jogos, /Desafio da semana/);
-  assert.match(jogos, /data-nivel/);
-  assert.match(jogos, /\/aluno\/missoes\.js/);
-  const conta = await (await ir(env, `${PROD}/aluno/conta`, { cookie })).text();
-  for (const t of ['Nível 1', 'Medalhas', 'Placar da turma', 'name="apelido"']) assert.ok(conta.includes(t), t);
-  assert.doesNotMatch(conta, /name="mostrar" value="1" checked/); // Heitor tem 11 anos: o padrão é não aparecer
-  // Jogar o desafio da semana devolve o placar da turma novo; o menor escondido se vê.
-  const semana = M.desafioDaSemana();
-  let j = await (await ir(env, `${PROD}/aluno/jogos/placar`, { metodo: 'POST', dados: { jogo: semana.jogo, valor: 8, total: semana.jogo.match(/ouvido|vf/) ? 10 : '', estrelas: 2 }, cookie, json: true })).json();
-  assert.equal(j.ok, true);
-  assert.match(j.motivacao.semanaHTML, /só você vê/);
-  // Escolher aparecer, com apelido.
-  let r = await ir(env, `${PROD}/aluno/placar`, { metodo: 'POST', dados: { mostrar: '1', apelido: 'Heitão' }, cookie });
-  assert.equal(r.status, 303);
-  assert.deepEqual({ ...env.DB.db.prepare("SELECT placar_mostrar, apelido FROM alunos WHERE login = 'heitor.almeida'").get() }, { placar_mostrar: 1, apelido: 'Heitão' });
-  r = await ir(env, `${PROD}/aluno/placar`, { metodo: 'POST', dados: { mostrar: '1', apelido: 'x' }, cookie });
-  assert.match(decodeURIComponent(r.headers.get('location')), /apelido precisa/);
-  const r2 = await ir(env, `${PREVIA}/aluno/placar`, { metodo: 'POST', dados: { mostrar: '0', apelido: '' }, cookie: (await entrar(env, PREVIA, 'heitor.almeida', '61988887777')).cookie });
-  assert.match(decodeURIComponent(r2.headers.get('location')), /Prévia/);
-  j = await (await ir(env, `${PROD}/aluno/jogos/placar`, { metodo: 'POST', dados: { jogo: semana.jogo, valor: 9, total: semana.jogo.match(/ouvido|vf/) ? 10 : '', estrelas: 2 }, cookie, json: true })).json();
-  assert.match(j.motivacao.semanaHTML, /Heitão/);
-});
-
 test('gravações para o professor, resumo da semana no WhatsApp e alunos sumidos', async () => {
   const G = await import('../src/gravacoes.js');
   const A = await import('../src/acompanhamento.js');
@@ -1067,7 +716,7 @@ test('gravações para o professor, resumo da semana no WhatsApp e alunos sumido
   };
   const audio = new File([new Uint8Array(1000).fill(7)], 'g.webm', { type: 'audio/webm;codecs=opus' });
   // a página mostra o gravador
-  const ferr = await (await ir(env, `${PROD}/aluno/ferramentas`, { cookie })).text();
+  const ferr = await (await ir(env, `${PROD}/aluno/gravar`, { cookie })).text();
   assert.match(ferr, /Gravar para o Prof Júnior/);
   assert.match(ferr, /\/aluno\/gravador\.js/);
   // envio
@@ -1121,7 +770,7 @@ test('gravações para o professor, resumo da semana no WhatsApp e alunos sumido
   assert.deepEqual({ ...env.DB.db.prepare('SELECT comentario, comentado_por, comentario_visto FROM gravacoes').get() }, { comentario: 'Boa! Aperte mais a corda 3 no D.', comentado_por: 'Prof Júnior', comentario_visto: 0 });
   // o aluno vê o aviso na página de aulas; ao abrir as ferramentas, o comentário fica visto
   assert.match(await (await ir(env, `${PROD}/aluno`, { cookie })).text(), /O Prof Júnior comentou a sua gravação/);
-  const f2 = await (await ir(env, `${PROD}/aluno/ferramentas`, { cookie })).text();
+  const f2 = await (await ir(env, `${PROD}/aluno/gravar`, { cookie })).text();
   assert.match(f2, /Aperte mais a corda 3/);
   assert.match(f2, /grav__coment--novo/);
   assert.equal(env.DB.db.prepare('SELECT comentario_visto FROM gravacoes').get().comentario_visto, 1);
@@ -1264,7 +913,7 @@ test('vídeos: envio direto, limite por dia, apagar depois da revisão e limpeza
     headers: { origin: base, cookie: c, accept: 'application/json', 'content-type': tipo, 'content-length': String(bytes), 'x-gravacao': encodeURIComponent(JSON.stringify(meta)) },
   }), env);
   // a página tem os dois modos
-  const ferr = await (await ir(env, `${PROD}/aluno/ferramentas`, { cookie })).text();
+  const ferr = await (await ir(env, `${PROD}/aluno/gravar`, { cookie })).text();
   assert.match(ferr, /data-modo="video"/);
   // vídeo pelo envio direto
   let r = await enviar(5000, 'video/mp4', { segundos: 61, titulo: 'Batida pop', recado: 'Olha a mão direita' });
@@ -1307,7 +956,7 @@ test('vídeos: envio direto, limite por dia, apagar depois da revisão e limpeza
   assert.ok(depois.arquivo_apagado_em);
   assert.ok(!r2.has(v.chave));
   assert.equal((await worker.fetch(new Request(`${PROD}/aluno/gravacoes/${v.id}/audio`, { headers: { cookie } }), env)).status, 410);
-  const aluno = await (await ir(env, `${PROD}/aluno/ferramentas`, { cookie })).text();
+  const aluno = await (await ir(env, `${PROD}/aluno/gravar`, { cookie })).text();
   assert.match(aluno, /O vídeo foi apagado depois da revisão/);
   assert.match(aluno, /Solte o pulso/);
 
@@ -1327,8 +976,8 @@ test('acompanhamento: minutos de treino e online, lição de casa, painel e resu
   const T = await import('../src/treino.js');
   const A = await import('../src/acompanhamento.js');
   // validação do uso: só páginas e ferramentas conhecidas, segundos limitados
-  assert.deepEqual(T.validarUso(JSON.stringify({ itens: [{ tipo: 'pagina', item: 'ferramentas', s: 90 }, { tipo: 'ferramenta', item: 'metronomo', s: 60, n: 1 }, { tipo: 'pagina', item: 'admin', s: 10 }, { tipo: 'ferramenta', item: 'metronomo', s: 99999 }] })),
-    [{ tipo: 'pagina', item: 'ferramentas', s: 90, n: 0 }, { tipo: 'ferramenta', item: 'metronomo', s: 60, n: 1 }, { tipo: 'ferramenta', item: 'metronomo', s: 3600, n: 0 }]);
+  assert.deepEqual(T.validarUso(JSON.stringify({ itens: [{ tipo: 'pagina', item: 'gravar', s: 90 }, { tipo: 'ferramenta', item: 'metronomo', s: 60, n: 1 }, { tipo: 'pagina', item: 'admin', s: 10 }, { tipo: 'ferramenta', item: 'metronomo', s: 99999 }] })),
+    [{ tipo: 'pagina', item: 'gravar', s: 90, n: 0 }, { tipo: 'ferramenta', item: 'metronomo', s: 60, n: 1 }, { tipo: 'ferramenta', item: 'metronomo', s: 3600, n: 0 }]);
   assert.deepEqual(T.validarUso('lixo'), []);
   // Modo treino: só o item foco, até 2 horas de uma vez (o aluno pode ter treinado com o app fechado)
   assert.deepEqual(T.validarUso(JSON.stringify({ itens: [{ tipo: 'treino', item: 'foco', s: 99999 }, { tipo: 'treino', item: 'outro', s: 60 }] })), [{ tipo: 'treino', item: 'foco', s: 7200, n: 0 }]);
@@ -1339,15 +988,14 @@ test('acompanhamento: minutos de treino e online, lição de casa, painel e resu
   const { cookie } = await entrar(env, PROD, 'heitor.almeida', '61988887777');
   const heitor = env.DB.db.prepare("SELECT id FROM alunos WHERE login = 'heitor.almeida'").get().id;
   // a página carrega o contador com a aba certa
-  const ferr = await (await ir(env, `${PROD}/aluno/ferramentas`, { cookie })).text();
-  assert.match(ferr, /\/aluno\/uso\.js" data-aba="ferramentas"/);
-  assert.match(ferr, /\/aluno\/modo-treino\.js/);
-  assert.ok(ferr.indexOf('id="modo-treino"') < ferr.indexOf('id="gravar"'), 'Modo treino vem antes do gravador');
+  const ferr = await (await ir(env, `${PROD}/aluno/gravar`, { cookie })).text();
+  assert.match(ferr, /\/aluno\/uso\.js" data-aba="gravar"/);
+  assert.doesNotMatch(ferr, /\/aluno\/modo-treino\.js|id="modo-treino"/);
   const usar = (itens, base = PROD, c = cookie, origin = base) => worker.fetch(new Request(`${base}/aluno/uso`, { method: 'POST', body: JSON.stringify({ itens }), headers: { origin, cookie: c, 'content-type': 'text/plain' } }), env);
-  assert.equal((await usar([{ tipo: 'pagina', item: 'ferramentas', s: 600 }, { tipo: 'ferramenta', item: 'metronomo', s: 540, n: 1 }])).status, 204);
-  assert.equal((await usar([{ tipo: 'pagina', item: 'ferramentas', s: 300 }, { tipo: 'ferramenta', item: 'metronomo', s: 300, n: 1 }])).status, 204);
+  assert.equal((await usar([{ tipo: 'pagina', item: 'gravar', s: 600 }, { tipo: 'ferramenta', item: 'metronomo', s: 540, n: 1 }])).status, 204);
+  assert.equal((await usar([{ tipo: 'pagina', item: 'gravar', s: 300 }, { tipo: 'ferramenta', item: 'metronomo', s: 300, n: 1 }])).status, 204);
   assert.deepEqual(env.DB.db.prepare("SELECT tipo, item, segundos, vezes FROM atividade WHERE aluno_id = ? ORDER BY tipo").all(heitor).map((x) => ({ ...x })),
-    [{ tipo: 'ferramenta', item: 'metronomo', segundos: 840, vezes: 2 }, { tipo: 'pagina', item: 'ferramentas', segundos: 900, vezes: 0 }]);
+    [{ tipo: 'ferramenta', item: 'metronomo', segundos: 840, vezes: 2 }, { tipo: 'pagina', item: 'gravar', segundos: 900, vezes: 0 }]);
   assert.equal((await usar([{ tipo: 'pagina', item: 'jogos', s: 60 }], PROD, cookie, 'https://outro.site')).status, 403);
   const cPrevia = (await entrar(env, PREVIA, 'heitor.almeida', '61988887777')).cookie;
   await usar([{ tipo: 'pagina', item: 'jogos', s: 60 }], PREVIA, cPrevia);
@@ -1364,45 +1012,38 @@ test('acompanhamento: minutos de treino e online, lição de casa, painel e resu
   let r = await adm('/admin/licoes/nova', { modulo: 'Violão', titulo: 'Lição da aula 1', prazo: '2099-12-31', item: [`exercicio:${ex}`, 'jogo:fliperama:genius', 'exercicio:inventado'], 'min:metronomo': '10', gravacao: '1', treino: '20' });
   assert.match(decodeURIComponent(r.headers.get('location')), /Lição criada/);
   const l = env.DB.db.prepare('SELECT * FROM licoes').get();
-  assert.deepEqual(JSON.parse(l.itens).map((i) => `${i.tipo}:${i.meta}`), ['exercicio:1', 'jogo:1', 'ferramenta:10', 'gravacao:1', 'treino:20']);
+  assert.deepEqual(JSON.parse(l.itens).map((i) => `${i.tipo}:${i.meta}`), ['exercicio:1', 'gravacao:1']);
   assert.equal(l.criada_por, 'Prof Júnior');
   // o aluno vê na página de aulas; o metrônomo e o treino de antes da lição também contam (mesmo dia)
   env.DB.db.prepare("UPDATE licoes SET criada_em = datetime('now', '-1 minute')").run();
   let aulas = await (await ir(env, `${PROD}/aluno`, { cookie })).text();
   assert.match(aulas, /Lição de casa/);
   assert.match(aulas, /Lição da aula 1/);
-  assert.match(aulas, /1 de 5/); // o metrônomo (14 de 10 min) já conta; o treino (15 de 20 min) ainda não
-  // faz o exercício e joga o Genius: 3 de 5
+  assert.match(aulas, /0 de 2/); // jogo, metrônomo e treino não entram mais na lição
+  // faz o exercício: 1 de 2
   await ir(env, `${PROD}/aluno/progresso`, { metodo: 'POST', dados: { item: ex, feito: '1' }, cookie });
-  await ir(env, `${PROD}/aluno/jogos/placar`, { metodo: 'POST', dados: { jogo: 'fliperama:genius', valor: 6, estrelas: 2 }, cookie, json: true });
   aulas = await (await ir(env, `${PROD}/aluno`, { cookie })).text();
-  assert.match(aulas, /3 de 5/);
-  // treina 21 minutos no Modo treino: o treino da lição (20 min) fica feito e o cartão mostra o tempo de hoje
+  assert.match(aulas, /1 de 2/);
+  assert.doesNotMatch(aulas, /id="modo-treino"/);
+  // o uso de treino gravado antes ainda conta no painel e no resumo da semana
   assert.equal((await usar([{ tipo: 'treino', item: 'foco', s: 1260 }])).status, 204);
-  aulas = await (await ir(env, `${PROD}/aluno`, { cookie })).text();
-  assert.match(aulas, /4 de 5/);
-  assert.match(aulas, /id="modo-treino"[^>]*data-hoje="1260"/);
-  assert.match(aulas, /data-mt-hoje>21</);
-  assert.match(aulas, /Lição de casa: <b class="num" data-mt-meta-txt>20 de 20 min/);
-  assert.ok(aulas.indexOf('id="modo-treino"') < aulas.indexOf('class="dever'), 'Modo treino vem antes da lição');
   const prog = T.progressoLicao(l, { ...(await (await import('../src/historico.js')).carregarHistorico(env, heitor)), ...(await T.carregarDoAluno(env, heitor)) });
-  assert.deepEqual(prog.itens.map((i) => i.feito), [true, true, true, false, true]);
+  assert.deepEqual(prog.itens.map((i) => i.feito), [true, false]);
 
   // painel: tabela com minutos da semana, detalhe do aluno, lição com progresso por aluno
   const painel = await (await adm('/admin/acompanhamento')).text();
   assert.match(painel, /Treino da turma/);
   assert.match(painel, /Heitor Rafael/);
   assert.match(painel, /<b class="num">21 min<\/b><small>de treino<\/small><small class="num">15 min no app<\/small>/); // 21 min de treino, 900 s online
-  assert.match(painel, /4\/5/);
+  assert.match(painel, /1\/2/);
   const det = await (await adm(`/admin/acompanhamento/aluno?id=${heitor}`)).text();
-  assert.match(det, /Metrônomo/);
-  assert.match(det, /14 min/);
+  assert.doesNotMatch(det, /card__titulo">Ferramentas</); // o Aulas Online não tem ferramentas
   assert.match(det, /Treino e tempo online por dia/);
   assert.match(det, /<th scope="row">Treino<\/th><td class="num"><b>21 min<\/b>/);
   const lic = await (await adm('/admin/licoes?modulo=Violão')).text();
   assert.match(lic, /\d+ completaram<\/span>/);
   assert.match(lic, /aria-current="page"[^>]*>Lições</); // a aba marcada é Lições, não Treino
-  assert.match(lic, /name="min:metronomo"/);
+  assert.doesNotMatch(lic, /name="min:|name="treino"|Fases da trilha|Jogos \(/); // a lição não oferece jogos, ferramentas nem treino
   // professor de teclado não vê a turma de violão nem cria lição para ela
   const { rotasAdminProfessores } = await import('../src/professor.js');
   const up = new URL('https://aulasonline.adoremore.com.br/admin/professores/novo');
@@ -1423,21 +1064,9 @@ test('acompanhamento: minutos de treino e online, lição de casa, painel e resu
   assert.match(res.texto, /Treinou 21 minutos no Modo treino/);
   assert.match(res.texto, /Ficou 15 minutos online no app/);
   assert.match(res.texto, /Ferramentas: Metrônomo 14 min/);
-  assert.match(res.texto, /Lição de casa \(Lição da aula 1\): 4 de 5/);
+  assert.match(res.texto, /Lição de casa \(Lição da aula 1\): 1 de 2/);
   // a aba Eu conta o que fica registrado
   assert.match(await (await ir(env, `${PROD}/aluno/conta`, { cookie })).text(), /O que fica registrado/);
-});
-
-test('lição de casa com jogo que saiu conta o jogo novo (e o Treino livre conta a trilha)', async () => {
-  const { progressoLicao } = await import('../src/treino.js');
-  const licao = { modulo: 'Violão', criada_em: '2026-11-29 10:00:00', itens: JSON.stringify([{ tipo: 'jogo', id: 'fliperama:vf', meta: 1 }, { tipo: 'jogo', id: 'fliperama:toque', meta: 1 }, { tipo: 'jogo', id: 'treino:quiz', meta: 1 }, { tipo: 'jogo', id: 'fliperama:microfone', meta: 1 }]) };
-  const dados = {
-    placares: [{ jogo: 'fliperama:relampago', feita_em: '2026-11-29 11:00:00' }, { jogo: 'fliperama:genius', feita_em: '2026-11-29 11:00:00' }, { jogo: 'fliperama:genius-mic', feita_em: '2026-11-29 11:00:00' }],
-    partidas: [{ fase: 'a1-notas', concluida: 1, feita_em: '2026-11-29 12:00:00' }],
-  };
-  const p = progressoLicao(licao, dados);
-  assert.deepEqual(p.itens.map((i) => [i.nome, i.feito]), [['Jogar Quiz relâmpago', true], ['Jogar Genius', true], ['Jogar uma fase da trilha', true], ['Jogar Genius no instrumento', true]]);
-  assert.ok(p.completa);
 });
 
 test('ícones: setas e símbolos de texto viraram os ícones do /icones.svg', () => {
@@ -1601,21 +1230,6 @@ test('primeiro acesso: entra com o WhatsApp, confirma o login com nome e guarda 
   assert.equal((await ir(env, `${PROD}/aluno/entrar/quem`, { metodo: 'POST', dados: { ficha: ficha.replace(/.$/, (c) => (c === 'x' ? 'y' : 'x')), id: String(pedro) } })).headers.get('set-cookie'), null); // troca sempre o último caractere (antes, ficha terminada em x não mudava)
   // senha errada pelo número: não entra
   assert.equal((await entrar(env, PROD, '61988887777', '61900000000')).r.status, 401);
-});
-
-test('estrelas nas fases da trilha: 3 sem errar, 2 com um erro, 1 com dois; contam na missão e na medalha de 3 estrelas', async () => {
-  const { estrelasFase, resumoJogos } = await import('../src/jogos.js');
-  assert.deepEqual([estrelasFase(6, 6), estrelasFase(5, 6), estrelasFase(4, 6), estrelasFase(2, 6)], [3, 2, 1, 1]);
-  const agora = new Date('2026-12-01T15:00:00Z');
-  const partidas = [
-    { id: 1, fase: 'violao-1', acertos: 5, total: 6, xp: 50, concluida: 1, feita_em: '2026-12-01 14:00:00' },
-    { id: 2, fase: 'violao-1', acertos: 6, total: 6, xp: 70, concluida: 1, feita_em: '2026-12-01 14:10:00' },
-    { id: 3, fase: 'violao-2', acertos: 4, total: 6, xp: 40, concluida: 1, feita_em: '2026-12-01 14:20:00' },
-  ];
-  assert.deepEqual(resumoJogos(partidas, agora).estrelas, { 'violao-1': 3, 'violao-2': 1 });
-  const { estadoMotivacao } = await import('../src/motivacao.js');
-  const mot = estadoMotivacao({ id: 7, modulo: 'Violão' }, { partidas, placares: [] }, agora);
-  assert.ok(mot.medalhas.find((m) => m.id === 'tres-estrelas').ganha);
 });
 
 test('professor com todos os instrumentos só mexe nos alunos marcados; lição com rascunho, início e escopo; prova liberada pelo professor', async () => {
@@ -1937,36 +1551,32 @@ test('lembretes: quarta manda 1 push por aluno por semana, sem travar o WhatsApp
 
 test('lição de casa: cada link leva a um lugar que existe na página', async () => {
   const { progressoLicao, itensDisponiveis, licaoHTML } = await import('../src/treino.js');
-  const { paginaAulas, paginaFerramentas } = await import('../src/aluno.js');
-  const { trilhaDo } = await import('../src/jogos.js');
+  const { paginaAulas, paginaGravar } = await import('../src/aluno.js');
   const { encontrosDo } = await import('../src/encontros.js');
   for (const modulo of NOMES_MODULOS) {
+    // sem jogos nem ferramentas no Aulas Online: a lição só oferece exercício, aula, prova e gravação
+    const d = itensDisponiveis(modulo);
+    assert.deepEqual([d.fase.length, d.jogo.length, d.ferramenta.length], [0, 0, 0], modulo);
     const itens = [{ tipo: 'exercicio', id: exerciciosDo(modulo).at(-1).id, meta: 1 },
       ...encontrosDo(modulo).map((e) => ({ tipo: 'aula', id: e.id, meta: 1 })),
-      ...itensDisponiveis(modulo).ferramenta.map((f) => ({ tipo: 'ferramenta', id: f.id, meta: 5 }))];
+      { tipo: 'gravacao', id: 'gravacao', meta: 1 }];
     const p = progressoLicao({ modulo, criada_em: '2026-12-06 00:00:00', itens: JSON.stringify(itens) });
     const aluno = { id: 1, nome: 'Ana', modulo };
-    const paginas = { '/aluno': paginaAulas(aluno), '/aluno/ferramentas': paginaFerramentas(aluno) };
+    const paginas = { '/aluno': paginaAulas(aluno), '/aluno/gravar': paginaGravar(aluno) };
     for (const i of p.itens) {
       const [rota, ancora] = i.link.split('#');
       assert.ok(paginas[rota].includes(`id="${ancora}"`), `${modulo}: ${i.tipo} ${i.id} → ${i.link}`);
     }
-    // fase: o trilha.js acha o botão pela fase; prova: a página da prova
-    const fase = itensDisponiveis(modulo).fase.at(-1).id, prova = itensDisponiveis(modulo).prova[0].id;
-    const [pf, pp] = progressoLicao({ modulo, criada_em: '2026-12-06 00:00:00', itens: JSON.stringify([{ tipo: 'fase', id: fase, meta: 1 }, { tipo: 'prova', id: prova, meta: 1 }]) }).itens;
-    assert.equal(pf.link, `/aluno/jogos#fase-${fase}`);
-    assert.ok(trilhaDo(modulo).fases.some((f) => f.id === fase));
+    const prova = d.prova[0].id;
+    const [pp] = progressoLicao({ modulo, criada_em: '2026-12-06 00:00:00', itens: JSON.stringify([{ tipo: 'prova', id: prova, meta: 1 }]) }).itens;
     assert.equal(pp.link, `/aluno/prova/${prova}`);
   }
-  // na bateria o metrônomo é uma aba do Groove
-  const b = progressoLicao({ modulo: 'Bateria', criada_em: '2026-12-06 00:00:00', itens: JSON.stringify([{ tipo: 'ferramenta', id: 'metronomo', meta: 5 }]) });
-  assert.equal(b.itens[0].link, '/aluno/ferramentas#groove-aba-1');
   // o cartão: separado por onde se faz, com o próximo item em destaque
-  const l = { modulo: 'Violão', titulo: 'Lição 1', criada_em: '2026-12-06 00:00:00', itens: JSON.stringify([{ tipo: 'exercicio', id: 'violao-2-em', meta: 1 }, { tipo: 'ferramenta', id: 'troca', meta: 5 }]) };
+  const l = { modulo: 'Violão', titulo: 'Lição 1', criada_em: '2026-12-06 00:00:00', itens: JSON.stringify([{ tipo: 'exercicio', id: 'violao-2-em', meta: 1 }, { tipo: 'gravacao', id: 'gravacao', meta: 1 }]) };
   const h = licaoHTML(l, progressoLicao(l, { progresso: [{ item: 'violao-2-em' }] }));
   assert.match(h, /No instrumento/);
   assert.match(h, /marque a caixinha/);
-  assert.match(h, /class="btn btn--cheio dever__proximo" href="\/aluno\/ferramentas#metronomo-aba-1"/);
+  assert.match(h, /class="btn btn--cheio dever__proximo" href="\/aluno\/gravar#gravar"/);
 });
 
 test('Ver e ouvir: cada passo da demonstração acende uma parte que existe no desenho', async () => {
