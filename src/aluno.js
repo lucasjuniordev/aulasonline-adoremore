@@ -1,13 +1,11 @@
 // Área do aluno (/aluno): login nome.sobrenome, senha = WhatsApp da inscrição (até o aluno trocar),
-// um módulo por instrumento com aulas, exercícios, provas e ferramentas, e a presença do aluno.
+// um módulo por instrumento com aulas, exercícios, provas e gravações.
 import { ico } from './icone.js';
 import { ehProducao, utc, esc, json, PRIMEIRO, digitos, wa, PROD_HOST } from './comum.js';
 import { MODULOS, NOMES_MODULOS, TEORIA, TONICA_BAIXO, conteudoDo, exerciciosDo, provaDo } from './conteudo.js';
 import { demoHTML } from './demos.js';
 import { desenho, braco, casasDe, teclado } from './desenho.js';
 import { encontrosDo } from './encontros.js';
-import { HORARIO, proximoSabado, proximaAula, tipoDo, diaCurto, linkSeguro, selo } from './calendario.js';
-import { hojeBR } from './comum.js';
 import { carregarHistorico, historicoHTML, montarHistorico } from './historico.js';
 import { requisitosCertificado, cartaoCertificado, paginaCertificado } from './certificado.js';
 import { salvarFeedback } from './feedback.js';
@@ -192,7 +190,7 @@ export function paginaEntrar({ erro = '', login = '' } = {}) {
     corpo: `<section class="entrar">
   <a class="entrar__marca" href="/"><img class="entrar__logo" src="/img/adoremore.svg" width="633" height="100" alt="AdoreMore: voltar para o site"></a>
   <h1>Área do aluno</h1>
-  <p class="lead">Aulas de música da Igreja Metodista em Ceilândia Norte</p>
+  <p class="lead">Aulas online de música da AdoreMore</p>
   <form method="post" action="/aluno/entrar" class="cartao form">
     ${erro ? `<p class="erro" role="alert">${esc(erro)}</p>` : ''}
     <p class="dica"><b>Primeiro acesso:</b> use o número de WhatsApp da inscrição como login e como senha, só os números com DDD (exemplo: 61999990000). Lá dentro você confirma um login com o seu nome.</p>
@@ -202,7 +200,7 @@ export function paginaEntrar({ erro = '', login = '' } = {}) {
     <p class="dica">Depois do primeiro acesso, o login com nome é o primeiro e o último nome, com ponto no meio e sem acento (Maria Fernanda Nunes da Costa entra como maria.costa). O WhatsApp continua valendo como login.</p>
     <button class="btn btn--cheio" type="submit">Entrar</button>
   </form>
-  <p class="dica centro">Não sabe seu login? <a href="https://wa.me/5561995111876?text=${encodeURIComponent('Olá! Preciso do meu login da área do aluno das aulas de música.')}" target="_blank" rel="noopener">Fale com a coordenação</a>.</p>
+  <p class="dica centro">Não sabe seu login? Escreva para <a href="mailto:contato@adoremore.com.br">contato@adoremore.com.br</a>.</p>
   <p class="dica centro"><a href="/">Voltar para o site das aulas</a></p>
 </section>
 <script>
@@ -226,35 +224,28 @@ export function desenhoAcorde(modulo, cifra) {
 }
 
 // Página inicial do aluno: as aulas do módulo e da teoria, com os exercícios para marcar.
-// Aulas de sábado: resumo para quem foi, conteúdo completo para quem faltou. Abre pela presença marcada.
+// Cada aula tem o resumo e o conteúdo completo.
 const treinoHTML = (t) => (t ? `<div class="treino"><span class="insight__rot">Para treinar em casa</span><p>${esc(t)}</p></div>` : '');
-const DIA_SEMANA = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-export function encontrosHTML(modulo, presencas = {}, aluno = null) {
+export function encontrosHTML(modulo, aluno = null) {
   const lista = [...encontrosDo(modulo)].sort((a, b) => b.data.localeCompare(a.data));
   if (!lista.length) return '';
   // Uma aula por vez: o seletor no topo (Aula 1, Aula 2…) troca entre elas; abre na mais nova.
-  const seletor = lista.length > 1 ? `<div class="seletor seletor--aulas" role="tablist" aria-label="Escolha a aula">${[...lista].reverse().map((e) => `<button type="button" role="tab" id="aba-enc-${esc(e.id)}" aria-controls="enc-${esc(e.id)}" aria-selected="${e === lista[0]}">Aula ${e.numero} <small>${esc(DIA_SEMANA(e.data))}</small></button>`).join('')}</div>` : '';
-  return `<h2 class="secao">Aulas de sábado <small>o que vimos em sala</small></h2>
+  const seletor = lista.length > 1 ? `<div class="seletor seletor--aulas" role="tablist" aria-label="Escolha a aula">${[...lista].reverse().map((e) => `<button type="button" role="tab" id="aba-enc-${esc(e.id)}" aria-controls="enc-${esc(e.id)}" aria-selected="${e === lista[0]}">Aula ${e.numero}</button>`).join('')}</div>` : '';
+  return `<h2 class="secao">Aulas <small>com o professor</small></h2>
 ${seletor}<div class="encontros"${aluno && !aluno.revisao ? ' data-vista="/aluno/aula/vista"' : ''}>${lista.map((e, i) => {
-    const st = presencas[e.data];
-    const faltou = st === 'falta' || st === 'justificada';
-    const aviso = st === 'presente' ? '<p class="encontro__st encontro__st--foi">Você esteve nesta aula. Aqui vai o resumo para relembrar.</p>'
-      : faltou ? '<p class="encontro__st encontro__st--faltou">Você não veio nesta aula. Leia o conteúdo completo para chegar junto na próxima.</p>'
-        : '<p class="encontro__st">Foi na aula? Leia o resumo. Faltou? Abra o conteúdo completo.</p>';
     const base = `enc-${esc(e.id)}`;
     return `<article class="cartao encontro" id="${base}" data-encontro="${esc(e.id)}"${lista.length > 1 ? ` role="tabpanel" aria-labelledby="aba-${base}"` : ''}${i ? ' hidden' : ''}>
-  <p class="sobre">Sábado, ${DIA_SEMANA(e.data)}, aula ${e.numero}</p>
+  <p class="sobre">Aula ${e.numero}</p>
   <h3>${esc(e.titulo)}</h3>
-  ${aviso}
   <div class="seletor" role="tablist" aria-label="Versão do conteúdo">
-    <button type="button" role="tab" id="${base}-t1" aria-controls="${base}-r" aria-selected="${!faltou}" data-versao="resumo">Resumo <small>fui na aula</small></button>
-    <button type="button" role="tab" id="${base}-t2" aria-controls="${base}-c" aria-selected="${faltou}" data-versao="completo">Completo <small>perdi a aula</small></button>
+    <button type="button" role="tab" id="${base}-t1" aria-controls="${base}-r" aria-selected="true" data-versao="resumo">Resumo</button>
+    <button type="button" role="tab" id="${base}-t2" aria-controls="${base}-c" aria-selected="false" data-versao="completo">Completo</button>
   </div>
-  <div class="encontro__corpo" role="tabpanel" id="${base}-r" aria-labelledby="${base}-t1"${faltou ? ' hidden' : ''}>
+  <div class="encontro__corpo" role="tabpanel" id="${base}-r" aria-labelledby="${base}-t1">
     <div class="insights">${e.resumo.map((i) => `<div class="insight insight--${esc(i.cor)}"><span class="insight__rot">${esc(i.rotulo)}</span><b class="insight__fato">${esc(i.destaque)}</b><p>${esc(i.texto)}</p>${sug(aluno, `Aulas › Aula ${e.numero} › Resumo › ${i.rotulo}`, `${i.destaque}. ${i.texto}`)}</div>`).join('')}</div>
     ${treinoHTML(e.treino)}${sug(aluno, `Aulas › Aula ${e.numero} › Treino em casa`, e.treino)}
   </div>
-  <div class="encontro__corpo" role="tabpanel" id="${base}-c" aria-labelledby="${base}-t2"${faltou ? '' : ' hidden'}>
+  <div class="encontro__corpo" role="tabpanel" id="${base}-c" aria-labelledby="${base}-t2" hidden>
     <ol class="blocos">${e.completo.map((b, n) => `<li class="bloco bloco--${esc(b.cor)}"><h4><span class="bloco__n">${n + 1}</span>${esc(b.titulo)}${sug(aluno, `Aulas › Aula ${e.numero} › Completo › ${b.titulo}`, b.html)}</h4><div class="texto">${b.html}</div></li>`).join('')}</ol>
     ${treinoHTML(e.treino)}
   </div>
@@ -262,26 +253,7 @@ ${seletor}<div class="encontros"${aluno && !aluno.revisao ? ' data-vista="/aluno
   }).join('')}</div>`;
 }
 
-// Cartão do topo: quando é a próxima aula e se ela é presencial, online ou se o sábado foi cancelado.
-export function proximaHTML(hoje, dias = {}) {
-  const sab = proximoSabado(hoje);
-  const { proxima, avisos } = proximaAula(hoje, dias);
-  const cancelado = tipoDo(dias, sab).tipo === 'cancelada' ? { data: sab, ...dias[sab] } : null;
-  if (!proxima && !cancelado) return '';
-  const t = proxima ? tipoDo(dias, proxima) : null;
-  const link = t?.tipo === 'online' ? linkSeguro(t.link) : '';
-  const outros = avisos.filter((a) => a.data !== proxima && a.data !== cancelado?.data);
-  return `<section class="cartao proxima proxima--${esc(t?.tipo || 'cancelada')}">
-  ${cancelado ? `<p class="proxima__cancelada"><b>Sábado, ${diaCurto(cancelado.data)}: não vai ter aula.</b>${cancelado.motivo ? ` ${esc(cancelado.motivo)}` : ''}</p>` : ''}
-  ${proxima ? `<div class="proxima__topo"><div><p class="sobre">Próxima aula</p><h2>Sábado, ${diaCurto(proxima)}</h2></div>${selo(t.tipo)}</div>
-  <p class="proxima__onde">${HORARIO}, ${t.tipo === 'online' ? 'online, de casa' : 'Igreja Metodista em Ceilândia Norte'}</p>
-  ${t.motivo ? `<p class="proxima__recado">${esc(t.motivo)}</p>` : ''}
-  ${t.tipo === 'online' ? (link ? `<a class="btn btn--cheio" href="${esc(link)}" target="_blank" rel="noopener">Entrar na aula online</a>` : '<p class="dica">O link da aula online aparece aqui antes da aula.</p>') : ''}` : ''}
-  ${outros.length ? `<ul class="proxima__avisos">${outros.map((a) => `<li><span class="num">${diaCurto(a.data)}</span> ${selo(a.tipo)}${a.motivo ? ` <span>${esc(a.motivo)}</span>` : ''}</li>`).join('')}</ul>` : ''}
-</section>`;
-}
-
-export function paginaAulas(aluno, feitos = new Set(), aviso = '', presencas = {}, dias = {}, hoje = hojeBR()) {
+export function paginaAulas(aluno, feitos = new Set(), aviso = '') {
   const c = conteudoDo(aluno.modulo);
   const todos = exerciciosDo(aluno.modulo);
   const nFeitos = todos.filter((e) => feitos.has(e.id)).length;
@@ -312,13 +284,13 @@ export function paginaAulas(aluno, feitos = new Set(), aviso = '', presencas = {
   const daTeoria = c.aulas.filter((a) => a.teoria).map((a) => aula(a)).join('');
   return layout({
     titulo: 'Aulas', aluno, aba: 'aulas',
-    corpo: `${aviso}${aluno.revisao ? '' : cartaoInstalar(true)}${proximaHTML(hoje, dias)}<section class="capa">
+    corpo: `${aviso}${aluno.revisao ? '' : cartaoInstalar(true)}<section class="capa">
   <img src="${esc(c.img)}" alt="" width="160" height="160">
   <div><p class="sobre">Módulo</p><h1>${esc(c.nome)}</h1><p>${esc(c.resumo)}</p></div>
 </section>
 <div class="progresso" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Exercícios feitos"><div style="width:${pct}%"></div></div>
 <p class="progresso__txt"><b class="num" data-feitos>${nFeitos}</b> de <span class="num">${todos.length}</span> exercícios feitos</p>
-${encontrosHTML(aluno.modulo, presencas, aluno)}
+${encontrosHTML(aluno.modulo, aluno)}
 <h2 class="secao">Para praticar <small>${esc(c.nome.toLowerCase())}</small></h2>
 <div class="aulas">${doModulo}</div>
 <h2 class="secao">${esc(TEORIA.titulo)} <small>para todos os instrumentos</small></h2>
@@ -627,7 +599,7 @@ export function normalizarLogin(t) {
 export function mensagemGuardar(aluno) {
   const fone = digitos(aluno.whatsapp);
   return [
-    'Meu acesso às aulas de música (Igreja Metodista em Ceilândia Norte)',
+    'Meu acesso às Aulas Online da AdoreMore',
     `Área do aluno: https://${PROD_HOST}/aluno`,
     `Login: ${aluno.login} (ou este número de WhatsApp: ${fone})`,
     aluno.senha_hash ? 'Senha: a que eu criei na aba Eu' : `Senha: este número de WhatsApp, só os números com DDD: ${fone}`,
@@ -759,8 +731,6 @@ export async function rotasAluno(req, env, url) {
   if ((p === '/aluno/push' || p === '/aluno/push/sair') && req.method === 'POST') return inscricaoPush(req, env, url, aluno, p.endsWith('/sair'));
   if (p === '/aluno') {
     const { results } = await env.DB.prepare('SELECT item FROM progresso WHERE aluno_id = ?').bind(aluno.id).all();
-    const { results: pres } = await env.DB.prepare('SELECT data, status FROM presencas WHERE aluno_id = ?').bind(aluno.id).all();
-    const { results: dias } = await env.DB.prepare('SELECT data, tipo, motivo, link FROM dias_aula WHERE data >= ?').bind(hojeBR()).all();
     const novos = await comentariosNovos(env, aluno.id);
     const recado = novos ? `<a class="aviso aviso--link" href="/aluno/gravar">${novos === 1 ? 'O Prof Júnior comentou a sua gravação.' : `O Prof Júnior comentou ${novos} gravações suas.`} Toque para ouvir.</a>` : '';
     // Lição de casa da turma: cada item fica marcado sozinho com o que o aluno já fez.
@@ -768,7 +738,7 @@ export async function rotasAluno(req, env, url) {
     const [hist, extra] = await Promise.all([licao ? carregarHistorico(env, aluno.id) : {}, carregarDoAluno(env, aluno.id)]);
     const prog = licao ? progressoLicao(licao, { ...hist, ...extra }) : null;
     const topo = aviso + recado + (licao ? licaoHTML(licao, prog) : '');
-    return html(paginaAulas(aluno, new Set(results.map((r) => r.item)), topo, Object.fromEntries(pres.map((x) => [x.data, x.status])), Object.fromEntries(dias.map((d) => [d.data, d]))));
+    return html(paginaAulas(aluno, new Set(results.map((r) => r.item)), topo));
   }
   if (p === '/aluno/provas') {
     const { results } = await env.DB.prepare('SELECT prova, acertos, total FROM provas WHERE aluno_id = ?').bind(aluno.id).all();

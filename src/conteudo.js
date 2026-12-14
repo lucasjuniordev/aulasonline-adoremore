@@ -15,7 +15,7 @@ export const TEORIA = {
       id: 'teoria-1',
       titulo: 'As 7 notas e as cifras',
       texto: `<p>A música usa 7 notas naturais, que se repetem do grave para o agudo: <b>Dó, Ré, Mi, Fá, Sol, Lá, Si</b>. Depois do Si, volta para o Dó.</p>
-<p>Nas músicas da igreja (ou em qualquer outra), os acordes aparecem em <b>cifra</b>: cada nota vira uma letra.</p>
+<p>Nas músicas, os acordes aparecem em <b>cifra</b>: cada nota vira uma letra.</p>
 <table class="cifras"><tr><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>A</th><th>B</th></tr><tr><td>Dó</td><td>Ré</td><td>Mi</td><td>Fá</td><td>Sol</td><td>Lá</td><td>Si</td></tr></table>
 <p>A letra sozinha é um acorde <b>maior</b> (G = Sol maior). Com <b>m</b> depois, é <b>menor</b> (Am = Lá menor). Um <b>7</b> acrescenta uma nota que dá tensão (G7 = Sol com sétima).</p>`,
       exercicios: [

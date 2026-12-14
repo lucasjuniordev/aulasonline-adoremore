@@ -68,7 +68,7 @@ const ESPECIFICAS = {
 export const FRASES_RMH = [
   ['A voz cantando a música', 'melodia'], ['O solo da guitarra', 'melodia'], ['Você cantarolando uma música', 'melodia'], ['O assobio de uma música', 'melodia'],
   ['Os acordes do violão acompanhando', 'harmonia'], ['O teclado fazendo a base com acordes', 'harmonia'], ['Várias notas tocadas juntas', 'harmonia'],
-  ['O bumbo e a caixa da bateria', 'ritmo'], ['As palmas da igreja (ou de um show) no tempo', 'ritmo'], ['O pé marcando a batida', 'ritmo'], ['O clique do metrônomo', 'ritmo'],
+  ['O bumbo e a caixa da bateria', 'ritmo'], ['As palmas de um show no tempo', 'ritmo'], ['O pé marcando a batida', 'ritmo'], ['O clique do metrônomo', 'ritmo'],
 ];
 
 export const PECAS = [

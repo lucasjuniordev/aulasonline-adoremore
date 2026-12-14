@@ -1,6 +1,6 @@
 // O que foi dado em cada aula de sábado, por instrumento, em blocos curtos:
 // - resumo: cartões de "insight" para quem foi (rótulo, o fato em destaque e uma frase);
-// - completo: seções separadas para quem faltou, cada uma no seu cartão;
+// - completo: a aula inteira, em seções separadas, cada uma no seu cartão;
 // - treino: o que fazer em casa.
 // Base: apostilas "Iniciação ao Violão / Guitarra / Baixo / Teclado / Bateria" (Lucas Junior, 2026), até a parte dada em sala.
 // Para acrescentar uma aula: um item novo em ENCONTROS[instrumento], com data no formato "2026-12-05".
@@ -316,7 +316,7 @@ const S2_NUM = secao('Os números mais usados: m, 7 e 9', `<h5>O m: desce a 3 me
 <tr><td><b>D7</b></td><td>Dó#</td><td><b>Dó</b></td></tr>
 <tr><td><b>E7</b></td><td>Ré#</td><td><b>Ré</b></td></tr>
 <tr><td><b>A7</b></td><td>Sol#</td><td><b>Sol</b></td></tr></tbody></table></div>
-<p class="dica">Lá# e Si♭ são o mesmo som (a mesma casa e a mesma tecla). Na igreja a gente usa mais o sustenido.</p>
+<p class="dica">Lá# e Si♭ são o mesmo som (a mesma casa e a mesma tecla). Nas cifras a gente usa mais o sustenido.</p>
 <p>O <b>m7</b> junta os dois: <b>Am7</b> = Lá, Dó, Mi + Sol.</p>
 <h5>O 9: é o 2, lá em cima</h5>
 <p>Conte até 9 passando pelo 8 (que é a mesma letra do começo). O 9 cai na mesma nota do 2, só que uma oitava acima. O 9 <b>não volta meio tom</b>.</p>
@@ -429,7 +429,7 @@ ${resposta('<p>G = Sol, Si, Ré. Em = Mi, Sol, Si. Em comum: <b>Sol e Si</b>. O 
 <ol class="passos"><li>Qual é a 1? Ela dá a letra.</li><li>Da 1 até a 3 são 4 meios tons (maior) ou 3 (menor, põe o m)?</li><li>Sobrou uma nota? Se está 1 tom abaixo da 1, é 7. Se está 1 tom acima, é 9.</li></ol>
 <p class="destaque"><b>Sua vez:</b> (1) Sol, Si, Ré, Fá. (2) Si, Ré, Fá#. (3) Lá, Dó#, Mi, Si. (4) Dó#, Mi, Sol#, Si.</p>
 ${resposta('<p>(1) <b>G7</b>. (2) <b>Bm</b>. (3) <b>A9</b>. (4) <b>C#m7</b>.</p>')}`, 'alerta'),
-  secao('Suba a música 1 tom', `<p>Ficou grave para a igreja cantar? Suba <b>todas</b> as letras a mesma distância. O m, o 7 e o 9 vão junto, sem mudar:</p>
+  secao('Suba a música 1 tom', `<p>Ficou grave para cantar? Suba <b>todas</b> as letras a mesma distância. O m, o 7 e o 9 vão junto, sem mudar:</p>
 ${ligacao('Antes', ['G', '·', 'D', '·', 'Em', '·', 'C'])}
 ${ligacao('1 tom acima', ['A', '·', 'E', '·', 'F#m', '·', 'D'])}
 <p>O Em virou <b>F#m</b>, e não Fm: de Mi para Fá é só meio tom.</p>

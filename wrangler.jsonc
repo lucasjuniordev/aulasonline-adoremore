@@ -1,8 +1,8 @@
 {
   "name": "aulasonline-adoremore",
   "compatibility_date": "2026-11-01",
-  // Aulas Online, da AdoreMore: cópia das Aulas de Música da igreja, com banco e gravações próprios.
-  // O Worker grava inscrições (/api/inscricao) e mostra o painel (/admin); o resto é o site estático de public/
+  // Aulas Online, da AdoreMore: aulas de música online, com banco e gravações próprios.
+  // O Worker serve a área do aluno (/aluno), a do professor (/prof) e o painel (/admin); o resto é o site estático de public/
   "main": "src/index.js",
   // run_worker_first em tudo: o Worker põe os cabeçalhos de segurança e trata /aluno, /prof e /admin antes dos arquivos
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },

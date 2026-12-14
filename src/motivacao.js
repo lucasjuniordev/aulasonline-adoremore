@@ -103,7 +103,6 @@ const ICONES = {
   trilha: '<path d="M4 20c4 0 4-6 8-6s4-6 8-6"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="8" r="1.5"/><path d="M20 3v5"/>',
   fone: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/>',
   microfone: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-  calendario: '<path d="M8 3v3M16 3v3M4 8h16M5 5h14v15H5z"/><path d="m9 14 2 2 4-4"/>',
   mao: '<circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   trofeu: '<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6v4H9z"/>',
   missao: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="m8.5 10 1.5 1.5 3-3M8.5 16l1.5 1.5 3-3M15 10h1M15 16h1"/>',
@@ -112,9 +111,9 @@ const ICONES = {
 export const iconeMedalha = (nome) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[nome] || ICONES.estrela}</svg>`;
 
 // ---------- Estado completo ----------
-// dados: o que carregarHistorico devolve ({ presencas, vistas, progresso, provas, partidas, placares }).
+// dados: o que carregarHistorico devolve ({ vistas, progresso, provas, partidas, placares }).
 export function estadoMotivacao(aluno, dados, agora = new Date()) {
-  const { presencas = [], progresso = [], provas = [], partidas = [], placares = [] } = dados;
+  const { progresso = [], provas = [], partidas = [], placares = [] } = dados;
   const hoje = hojeBR(agora);
   const dias = porDia(partidas, placares);
   // XP: o da trilha mais o das missões cumpridas em todos os dias.
@@ -161,7 +160,6 @@ export function estadoMotivacao(aluno, dados, agora = new Date()) {
     M('sala', 'Explorador da Sala de som', 'Todos os jogos da Sala de som.', 'fone', [...salaMeta].filter((k) => jogadosSala.has(k)).length, salaMeta.size || 1),
     M('microfone', 'No instrumento', '2 estrelas num jogo no instrumento.', 'microfone', microOk ? 1 : 0, 1),
     M('desafiante', 'Desafiante', 'Desafio da semana em 4 semanas.', 'trofeu', semanasDesafio.size, 4),
-    M('presenca', 'Sempre presente', 'Presente em 4 sábados.', 'calendario', presencas.filter((p) => p.status === 'presente').length, 4),
     M('exercicios', 'Mão na massa', '10 exercícios feitos.', 'mao', progresso.length, 10),
   ];
   return { xp, xpTrilha: trilha.xp, xpMissoes, nivel, missoes, diasCompletos, medalhas, trilha };

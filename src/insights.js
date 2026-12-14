@@ -14,7 +14,6 @@ export const GRUPOS = [
   ['gravacao', 'Gravação comentada', 'O professor comentou uma gravação e o aluno ainda não ouviu.'],
   ['prova', 'Prova liberada, não feita', 'Tem prova liberada que o aluno ainda não fez.'],
   ['licao', 'Lição de casa pendente', 'A lição de casa da turma ainda não está completa.'],
-  ['faltou', 'Faltou no último sábado', 'Falta sem justificativa na última aula.'],
   ['sumido', 'Sumiu', 'Mais de 7 dias sem entrar nem fazer nada na área do aluno.'],
   ['sem_treino', 'Entra, mas não treina', 'Entrou nos últimos 7 dias, mas não usou o Modo treino.'],
   ['destaque', 'Destaque da semana', '30 minutos ou mais de treino, ou 3 dias ativos, nos últimos 7 dias. Vale um parabéns.'],
@@ -30,11 +29,11 @@ function carta(a, paraAluno, paraResp, link = '/aluno') {
   return [d.nome ? `Oi, ${d.nome}!` : 'Olá!', `Aqui é da coordenação das aulas de música. ${d.aluno ? paraAluno : paraResp(nome)}`, '', `https://${PROD_HOST}${link}`, '', 'Qualquer dúvida, é só chamar aqui. Deus abençoe!'].join('\n');
 }
 
-// Tudo de um aluno: grupos, números da semana e a mensagem. extra: { licao, liberadas, comentarios, ultimaAula, ultimoDisparo }.
+// Tudo de um aluno: grupos, números da semana e a mensagem. extra: { licao, liberadas, comentarios, ultimoDisparo }.
 // push: o aluno tem avisos ligados em algum aparelho. ultimoPush: quando recebeu o último lembrete automático (fora o destaque).
-export function insightDo(a, dados, { licao = null, liberadas = new Set(), comentarios = 0, ultimaAula = null, ultimoDisparo = null, push = false, ultimoPush = null, agora = new Date() } = {}) {
+export function insightDo(a, dados, { licao = null, liberadas = new Set(), comentarios = 0, ultimoDisparo = null, push = false, ultimoPush = null, agora = new Date() } = {}) {
   // quem nunca fez nada não aparece no acompanhamento: completa as listas vazias
-  const d = { placares: [], partidas: [], provas: [], progresso: [], vistas: [], presencas: [], atividade: [], gravacoes: [], ...dados };
+  const d = { placares: [], partidas: [], provas: [], progresso: [], vistas: [], atividade: [], gravacoes: [], ...dados };
   const hoje = hojeBR(agora), ini = somaDias(hoje, -6);
   const ult = ultimaAtividade(a, d);
   const recente = ult && agora - utc(ult) <= 7 * 864e5;
@@ -43,14 +42,12 @@ export function insightDo(a, dados, { licao = null, liberadas = new Set(), comen
   const prog = licao ? progressoLicao(licao, d) : null;
   const feitas = new Set((d.provas || []).map((p) => p.prova));
   const provas = conteudoDo(a.modulo).provas.filter((p) => liberadas.has(p.id) && !feitas.has(p.id));
-  const falta = ultimaAula && (d.presencas || []).find((x) => x.data === ultimaAula && x.status === 'falta');
   const s = a.acesso_criado_em ? sumido(a, d, agora) : null;
   const tem = {
     sem_acesso: !a.acesso_criado_em,
     gravacao: comentarios > 0,
     prova: provas.length > 0,
     licao: Boolean(prog && !prog.completa),
-    faltou: Boolean(falta),
     sumido: Boolean(s),
     sem_treino: Boolean(a.acesso_criado_em && recente && treino7 < 60),
     destaque: treino7 >= 30 * 60 || dias7 >= 3,
@@ -62,14 +59,13 @@ export function insightDo(a, dados, { licao = null, liberadas = new Set(), comen
     gravacao: () => carta(a, 'O Prof Júnior comentou a sua gravação. Dá uma olhada no que ele disse:', (n) => `O Prof Júnior comentou a gravação de ${n}. Vale ver com ${n} o que ele disse:`, '/aluno/gravar#gravar'),
     prova: () => { const t = provas.map((p) => p.titulo).join(' e '); return carta(a, `A ${t} já está liberada para você. Quando puder, faça na área do aluno:`, (n) => `A ${t} já está liberada para ${n}. Se puder, lembre de fazer na área do aluno:`, '/aluno/provas'); },
     licao: () => { const f = prog.itens.filter((i) => !i.feito).map((i) => `- ${i.nome}`).join('\n'); return carta(a, `A lição de casa (${licao.titulo}) está em ${prog.feitos} de ${prog.total}. Falta:\n${f}`, (n) => `A lição de casa de ${n} (${licao.titulo}) está em ${prog.feitos} de ${prog.total}. Falta:\n${f}`); },
-    faltou: () => carta(a, `Sentimos sua falta no sábado ${curto(ultimaAula)}. A aula está na área do aluno, para você não ficar para trás:`, (n) => `Sentimos falta de ${n} no sábado ${curto(ultimaAula)}. A aula está na área do aluno, para não ficar para trás:`),
     sumido: () => mensagemSumido(a, s),
     sem_treino: () => carta(a, 'Vi que você passou pela área do aluno esta semana. Que tal 5 minutinhos no Modo treino hoje? Tem o desafio da semana esperando você.', (n) => `${n} passou pela área do aluno esta semana. Se puder, incentive 5 minutinhos no Modo treino hoje.`),
     destaque: () => resumoSemana(a, d, agora, { licao }).texto,
   };
-  // Fila do WhatsApp: o que o push já cobre (prova, gravação, lição, treino) fica fora. Sem acesso e falta pedem o toque
+  // Fila do WhatsApp: o que o push já cobre (prova, gravação, lição, treino) fica fora. Sem acesso pede o toque
   // pessoal; destaque pode ganhar um parabéns; quem sumiu recebe o push primeiro e entra na fila se continuar sumido 3 dias depois.
-  const precisaWa = (g) => !push || ['sem_acesso', 'faltou', 'destaque'].includes(g) || (g === 'sumido' && ultimoPush && agora - utc(ultimoPush) >= 3 * 864e5);
+  const precisaWa = (g) => !push || ['sem_acesso', 'destaque'].includes(g) || (g === 'sumido' && ultimoPush && agora - utc(ultimoPush) >= 3 * 864e5);
   const grupoWa = grupos.find(precisaWa) || null;
   const destino = destinatario(a);
   const desde = ultimoDisparo ? (agora - utc(ultimoDisparo.feito_em)) / 864e5 : Infinity;
@@ -80,7 +76,7 @@ export function insightDo(a, dados, { licao = null, liberadas = new Set(), comen
     mensagem: principal ? MSG[principal]() : '',
     push: Boolean(push), fila: grupoWa ? { grupo: grupoWa, mensagem: MSG[grupoWa]() } : null,
     destino: { whatsapp: a.whatsapp || '', para: destino.aluno ? 'aluno' : 'responsável', nome: destino.nome },
-    numeros: { ultima_atividade: ult, ativo_7d: Boolean(recente), treino_min_7d: minutos(treino7), dias_ativos_7d: dias7, licao: prog ? `${prog.feitos}/${prog.total}` : null, presencas: a.chamadas ? `${a.presentes}/${a.chamadas}` : null },
+    numeros: { ultima_atividade: ult, ativo_7d: Boolean(recente), treino_min_7d: minutos(treino7), dias_ativos_7d: dias7, licao: prog ? `${prog.feitos}/${prog.total}` : null },
     ultimo_disparo: ultimoDisparo ? { quando: ultimoDisparo.feito_em, grupo: ultimoDisparo.grupo, canal: ultimoDisparo.canal } : null,
     pode_mandar: !motivo, motivo,
   };
@@ -89,13 +85,12 @@ export function insightDo(a, dados, { licao = null, liberadas = new Set(), comen
 // Carrega tudo e monta o insight de cada aluno da turma (o acesso privilegiado fica de fora).
 export async function carregarInsights(env, agora = new Date()) {
   const talvez = async (sql) => { try { return (await env.DB.prepare(sql).all()).results; } catch { return []; } };
-  const [alunos, acomp, licoes, coment, disparos, ultima, comPush, pushes] = await Promise.all([
+  const [alunos, acomp, licoes, coment, disparos, comPush, pushes] = await Promise.all([
     env.DB.prepare(ALUNOS_SQL).all().then((r) => r.results.filter(naTurma)),
     carregarAcompanhamento(env), carregarLicoes(env),
     talvez('SELECT aluno_id, count(*) AS n FROM gravacoes WHERE comentario IS NOT NULL AND comentario_visto = 0 GROUP BY aluno_id'),
     // o push (lembrete automático) não conta para a regra de 1 mensagem de WhatsApp a cada 7 dias
     talvez("SELECT aluno_id, grupo, canal, max(feito_em) AS feito_em FROM disparos WHERE canal <> 'push' GROUP BY aluno_id"),
-    env.DB.prepare('SELECT max(data) AS d FROM presencas WHERE data <= ?').bind(hojeBR(agora)).first(),
     talvez('SELECT DISTINCT aluno_id FROM push_inscricoes'),
     talvez("SELECT aluno_id, max(feito_em) AS feito_em FROM disparos WHERE canal = 'push' AND grupo <> 'destaque' GROUP BY aluno_id"),
   ]);
@@ -103,7 +98,7 @@ export async function carregarInsights(env, agora = new Date()) {
   // shortcut: provasDoAluno faz 3 consultas por aluno; com ~40 alunos vale. Se a turma crescer muito, carregar as liberadas uma vez só.
   const liberadas = await Promise.all(alunos.map((a) => provasDoAluno(env, a, agora)));
   const c = Object.fromEntries(coment.map((r) => [r.aluno_id, r.n])), ds = Object.fromEntries(disparos.map((r) => [r.aluno_id, r]));
-  return alunos.map((a, i) => insightDo(a, acomp[a.id] || {}, { licao: licaoAtual(licoes, a, agora), liberadas: liberadas[i], comentarios: c[a.id] || 0, ultimaAula: ultima?.d || null, ultimoDisparo: ds[a.id] || null, push: temPush.has(a.id), ultimoPush: up[a.id] || null, agora }));
+  return alunos.map((a, i) => insightDo(a, acomp[a.id] || {}, { licao: licaoAtual(licoes, a, agora), liberadas: liberadas[i], comentarios: c[a.id] || 0, ultimoDisparo: ds[a.id] || null, push: temPush.has(a.id), ultimoPush: up[a.id] || null, agora }));
 }
 
 // Fila de domingo: quem precisa de WhatsApp (o push não cobre) e pode receber agora.
@@ -120,7 +115,7 @@ export function numerosDe(lista) {
 const cartao = (x, agora) => `<article class="card insight${x.pode_mandar ? '' : ' insight--parado'}">
   <div class="sugestao__topo"><div><h3>${esc(x.nome)}</h3><p class="meta">${esc(x.modulo)} · para ${esc(x.destino.para)}${x.destino.nome ? ` (${esc(x.destino.nome)})` : ''}${x.push ? ' · <span class="tag">Push ligado</span>' : ''}</p></div></div>
   <p class="insight__grupos">${x.grupos.map((g) => `<span class="tag${g === x.principal ? ' tag--nova' : ''}">${esc(NOME_GRUPO[g])}</span>`).join(' ') || '<span class="meta">Nenhum grupo</span>'}</p>
-  <p class="meta">${x.numeros.ultima_atividade ? `Última atividade ${esc(quando(x.numeros.ultima_atividade, agora))}` : 'Nunca entrou'} · treino 7 dias: ${x.numeros.treino_min_7d} min · ${x.numeros.dias_ativos_7d} ${x.numeros.dias_ativos_7d === 1 ? 'dia ativo' : 'dias ativos'}${x.numeros.licao ? ` · lição ${esc(x.numeros.licao)}` : ''}${x.numeros.presencas ? ` · presença ${esc(x.numeros.presencas)}` : ''}</p>
+  <p class="meta">${x.numeros.ultima_atividade ? `Última atividade ${esc(quando(x.numeros.ultima_atividade, agora))}` : 'Nunca entrou'} · treino 7 dias: ${x.numeros.treino_min_7d} min · ${x.numeros.dias_ativos_7d} ${x.numeros.dias_ativos_7d === 1 ? 'dia ativo' : 'dias ativos'}${x.numeros.licao ? ` · lição ${esc(x.numeros.licao)}` : ''}</p>
   ${x.ultimo_disparo ? `<p class="meta">Última mensagem: ${esc(NOME_GRUPO[x.ultimo_disparo.grupo] || x.ultimo_disparo.grupo)}, <time title="${esc(dataBR(x.ultimo_disparo.quando))}">${esc(quando(x.ultimo_disparo.quando, agora))}</time>${x.ultimo_disparo.canal === 'bot' ? ' (bot)' : ''}</p>` : ''}
   ${x.mensagem ? `<details><summary>Ver a mensagem (${esc(NOME_GRUPO[x.principal])})</summary><pre class="insight__msg">${esc(x.mensagem)}</pre></details>` : ''}
   ${x.motivo ? `<p class="insight__motivo">${esc(x.motivo)}</p>` : ''}
