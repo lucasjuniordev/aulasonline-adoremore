@@ -6,27 +6,24 @@ import { MODULOS, NOMES_MODULOS, exerciciosDo, conteudoDo } from './conteudo.js'
 import { INICIO_AULAS, FIM_AULAS, HORARIO, TIPOS, sabadoDe, todosSabados, ehSabadoDoCurso, diaBR, diaCurto, mesDe, MesDe, tipoDo, mensagemAviso, linkSeguro, selo } from './calendario.js';
 import { provasLiberadas, liberarProvas } from './liberadas.js';
 import { avisarTurma } from './push.js';
-import { criarAcessos, paginaAulas, paginaProvas, paginaProva, paginaFerramentas, paginaJogos, SELECT_ALUNO, link } from './aluno.js';
+import { criarAcessos, paginaAulas, paginaProvas, paginaProva, paginaGravar, SELECT_ALUNO, link } from './aluno.js';
 import { carregarHistorico, historicoHTML } from './historico.js';
 import { historicoComXP } from './motivacao.js';
 import { requisitosCertificado, paginaCertificado } from './certificado.js';
 import { carregarAcompanhamento, sumido, mensagemSumido, resumoSemana, DIAS_SUMIDO } from './acompanhamento.js';
-import { rotasTreinoEquipe, carregarLicoes, licaoAtual, modoTreinoHTML, TREINO_CSS } from './treino.js';
+import { rotasTreinoEquipe, carregarLicoes, licaoAtual, TREINO_CSS } from './treino.js';
 
 // Datas: src/calendario.js (todo sábado de 28/11/2026 até o fim de 2027; online ou cancelada pela tabela dias_aula).
 export { INICIO_AULAS, sabadoDe, aulasAte } from './calendario.js';
 
 // ---------- Mensagem com o acesso ----------
 
-const FERRAMENTAS = { afinador: 'afinador', metronomo: 'metrônomo', acordes: 'acordes', teclado: 'teclado virtual', 'acordes-teclado': 'acordes', notas: 'notas no braço', groove: 'groove com metrônomo' };
 export function mensagemAcesso(a) {
   const d = destinatario(a);
-  const ferr = [...new Set(MODULOS[a.modulo].ferramentas.map((f) => FERRAMENTAS[f]))];
-  const lista = ferr.length > 1 ? `${ferr.slice(0, -1).join(', ')} e ${ferr.at(-1)}` : ferr[0];
   // Sem emoji: o wa.me estraga emoji em alguns aparelhos.
   return [
     d.nome ? `Olá, ${d.nome}!` : 'Olá!',
-    `Aqui é da coordenação das aulas de música da Igreja Metodista em Ceilândia Norte. ${d.aluno ? 'Sua área do aluno já está no ar' : `A área do aluno de ${PRIMEIRO(a.nome)} já está no ar`}, com as aulas e os exercícios do módulo de ${a.modulo}, as provas e ferramentas como ${lista}.`,
+    `Aqui é das Aulas Online, da AdoreMore. ${d.aluno ? 'Sua área do aluno já está no ar' : `A área do aluno de ${PRIMEIRO(a.nome)} já está no ar`}, com as aulas, os exercícios e as provas do módulo de ${a.modulo}.`,
     '',
     `*Endereço:* https://${PROD_HOST}/aluno`,
     `*Login:* ${a.login} (ou o número deste WhatsApp, só números com DDD)`,
@@ -664,11 +661,10 @@ export async function rotaConteudo(env, url, { base, voltar, modulos, sugerir = 
   const resto = url.pathname.slice(base.length).replace(/\/+$/, '');
   if (resto === '') {
     const { results: dias } = await env.DB.prepare('SELECT data, tipo, motivo, link FROM dias_aula WHERE data >= ?').bind(hojeBR()).all();
-    return html(paginaAulas(aluno, new Set(), modoTreinoHTML([], null, new Date(), { ferramentas: link(aluno, '/aluno/ferramentas') }), {}, Object.fromEntries(dias.map((d) => [d.data, d]))));
+    return html(paginaAulas(aluno, new Set(), '', {}, Object.fromEntries(dias.map((d) => [d.data, d]))));
   }
   if (resto === '/provas') return html(paginaProvas(aluno, [], aviso(url), profId ? { liberadas: await provasLiberadas(env, profId), daCoordenacao: await provasLiberadas(env), podeLiberar } : { liberadas: await provasLiberadas(env), podeLiberar }));
-  if (resto === '/ferramentas') return html(paginaFerramentas(aluno));
-  if (resto === '/jogos') return html(paginaJogos(aluno));
+  if (resto === '/gravar') return html(paginaGravar(aluno));
   const pr = resto.match(/^\/prova\/([a-z0-9-]+)$/);
   const prova = pr && conteudoDo(modulo).provas.find((x) => x.id === pr[1]);
   if (prova) return html(paginaProva(aluno, prova));
