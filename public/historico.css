@@ -1,0 +1,52 @@
+/* Hallmark · checked: 2026-11-30 · genre: playful (inferred)
+ * floor: 0 FAIL · fixed: 48 (colours into tokens), 24b · structural: none printed
+ * built: the project · redesign: polish · v2.0.0 */
+:root { --hist-ouro: #ffc800; --hist-azul: #1cb0f6; --hist-ouro-tinta: #4b3400; }
+/* Histórico do aluno: usado na área do aluno (/aluno/conta), no painel (/admin/alunos/historico) e na área do professor. */
+.hist { margin: var(--space-lg) 0; }
+.hist-titulo { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
+.hist h3 { font-size: var(--text-lg); margin-bottom: var(--space-sm); }
+
+.hist-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); margin-bottom: var(--space-md); }
+.hist-tile { display: grid; gap: var(--space-3xs); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); }
+.hist-tile b { font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.1; }
+.hist-tile span { font-size: var(--text-sm); color: var(--color-ink-2); }
+.hist-tile small { font-size: var(--text-xs); color: var(--color-muted); }
+
+.hist-grade { display: grid; gap: var(--space-md); }
+.hist-cartao { padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-card); margin-bottom: var(--space-md); min-width: 0; }
+.hist-grade > .hist-cartao { margin-bottom: 0; }
+
+.hist-tempo, .hist-tempo ul, .hist-lista, .hist-recordes { margin: 0; padding: 0; list-style: none; }
+.hist-tempo > li + li { margin-top: var(--space-md); }
+.hist-tempo h3 { font-size: var(--text-sm); font-family: var(--font-body); font-weight: 700; color: var(--color-muted); text-transform: capitalize; margin-bottom: var(--space-2xs); }
+.hist-ev { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-xs); align-items: start; padding: var(--space-xs) 0; border-bottom: 1px solid var(--color-rule); }
+.hist-ev:last-child { border-bottom: 0; }
+.hist-ev svg { width: 28px; height: 28px; padding: var(--space-2xs); border-radius: 50%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; background: var(--color-paper-2); }
+.hist-ev p { margin: 0; font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.hist-ev small { color: var(--color-muted); }
+.hist-ev time { font-size: var(--text-xs); color: var(--color-muted); padding-top: var(--space-2xs); white-space: nowrap; }
+.hist-ev--aula svg { background: color-mix(in oklab, var(--color-accent) 18%, var(--color-card)); }
+.hist-ev--exercicio svg, .hist-ev--presenca--presente svg { background: var(--color-mint); }
+.hist-ev--presenca--falta svg { background: color-mix(in oklab, var(--color-error) 18%, var(--color-card)); }
+.hist-ev--presenca--justificada svg { background: var(--color-sand); }
+.hist-ev--prova svg { background: color-mix(in oklab, var(--color-accent-2) 25%, var(--color-card)); }
+.hist-ev--fase svg { background: color-mix(in oklab, var(--hist-ouro) 35%, var(--color-card)); }
+.hist-ev--jogo svg { background: color-mix(in oklab, var(--hist-azul) 22%, var(--color-card)); }
+.hist-selo { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--hist-ouro); color: var(--hist-ouro-tinta); font-size: var(--text-xs); font-weight: 700; }
+
+.hist-lista li, .hist-recordes li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-xs) 0; border-bottom: 1px solid var(--color-rule); }
+.hist-lista li:last-child, .hist-recordes li:last-child { border-bottom: 0; }
+.hist-lista span:first-child, .hist-recordes__jogo { display: grid; min-width: 0; }
+.hist-lista small, .hist-recordes small { font-size: var(--text-xs); color: var(--color-muted); }
+.hist-recordes__valor { font-family: var(--font-display); font-size: var(--text-lg); white-space: nowrap; }
+.hist-ok { color: var(--color-mint-deep); }
+.hist .st { padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.hist .st--presente { background: var(--color-mint); }
+.hist .st--falta { background: color-mix(in oklab, var(--color-error) 18%, var(--color-card)); }
+.hist .st--justificada { background: var(--color-sand); }
+.hist .dica { color: var(--color-muted); font-size: var(--text-sm); }
+.hist-tudo { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+@media (min-width: 36rem) { .hist-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 60rem) { .hist-grade { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }

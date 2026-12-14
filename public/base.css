@@ -1,0 +1,71 @@
+/* Hallmark · checked: 2026-11-30 · genre: playful (inferred)
+ * floor: 0 FAIL · fixed: 24a (raw spacing in the admin and teacher pages), 63 (middle-dot meta lines), 19 (dashes in copy), 48 (game card colours into tokens), 3 (side stripes) · structural: printed (58)
+ * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · waive 28b · the videos sit in the Gravar section of the tools tab, below the fold and never the LCP · the only videos are the student's own recordings and the live camera preview, so there is no frame to use as a poster before they exist */
+/* O G maiúsculo da Chillax parece um C, e isso confunde nas cifras (G, G7, Sol (G)).
+   Só essa letra vem da Outfit (licença OFL, public/fontes/OFL-Outfit.txt), pelo unicode-range;
+   todo o resto continua na Chillax. O arquivo tem só o G, com o eixo de peso inteiro (1,8 KB). */
+@font-face { font-family: "G legivel"; src: url("/fontes/g-outfit.woff") format("woff"); font-weight: 100 900; font-style: normal; font-display: swap; unicode-range: U+0047; }
+:root { --font-display: "G legivel", "Chillax", ui-rounded, ui-sans-serif, sans-serif; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); scroll-padding-top: var(--space-3xl); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
+abbr.cifra { text-decoration: none; }
+small { font-size: max(0.75rem, 0.833em); } /* nunca abaixo de 12px */
+.skip { position: absolute; left: var(--space-md); top: calc(-1 * var(--space-3xl)); z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); border-radius: var(--radius-input); background: var(--color-ink); color: var(--color-paper); }
+.skip:focus-visible { top: var(--space-md); }
+/* Estados de base, sem especificidade: cada tela pode trocar. */
+:where(button, .btn):active { translate: 0 1px; }
+:where(button, input, select, textarea):disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight, 700); font-synthesis: none; letter-spacing: var(--tracking-display); line-height: 1.05; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+h1 { max-width: 20ch; font-size: var(--text-display); } h2 { max-width: 30ch; font-size: var(--text-section); } h3 { max-width: 40ch; font-size: var(--text-title); line-height: 1.2; }
+.lead { font-size: var(--text-lead); line-height: 1.45; max-width: 52ch; }
+p { margin: 0; text-wrap: pretty; }
+p:not([class]) { max-width: 65ch; }
+img, video { max-width: 100%; height: auto; display: block; }
+svg { display: block; }
+/* Ícones do /icones.svg: <svg class="ico"><use href="/icones.svg#voltar"/></svg>. ico--txt fica na linha do texto,
+   no tamanho da letra; ico--cheio é preenchido (formas, estrela, tocar). */
+.ico { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico--txt { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; stroke-width: 2.2; }
+.ico--cheio { fill: currentColor; }
+.ico--botao { width: 22px; height: 22px; stroke-width: 2.2; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; }
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right)); box-sizing: border-box; }
+.num, .figure, td.num { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-slot] { position: relative; overflow: hidden; background: linear-gradient(160deg, var(--color-paper-2, var(--color-paper)), var(--color-paper-3, var(--color-paper))); }
+[data-slot] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+[data-slot]:has(> img) > :not(img):not([data-keep]) { display: none !important; }
+@media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
+@media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
+@media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+/* photographs: natural vib=12 exp=4 */
+[data-slot] > img { filter: saturate(1.06) brightness(1.04); }
+
+/* iPhone e iPad (Safari) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Toque: sem o flash cinza e sem zoom de dois toques nos botões (nos jogos, toques rápidos davam zoom) */
+button, summary, label, select, [role="button"], .btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* Campo com letra menor que 16 px faz o Safari dar zoom na página ao tocar */
+/* (important: os campos menores têm classe própria; no celular, 16 px vale para todos) */
+@media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { font-size: max(16px, 1em) !important; } }
+/* Tocador das gravações (public/tocador.js): aluno, coordenação e professores. */
+.tocador { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); }
+.tocador audio { display: none; }
+.tocador__botao { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--color-ink); color: var(--color-paper); cursor: pointer; }
+.tocador__botao .ico { width: 18px; height: 18px; }
+.tocador__botao:active { translate: 0 1px; }
+.tocador__botao:focus-visible, .tocador__trilha:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.tocador__trilha { position: relative; height: 44px; cursor: pointer; touch-action: none; }
+.tocador__trilha::before { content: ""; position: absolute; inset: 20px 0; border-radius: var(--radius-pill); background: var(--color-rule); }
+.tocador__trilha span { position: absolute; inset: 20px 0; border-radius: var(--radius-pill); background: var(--color-ink); transform: scaleX(0); transform-origin: left; }
+.tocador__tempo { min-width: 4.5ch; color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: right; }
+/* No iPhone, campo com letra menor que 16px dá zoom ao tocar. */
+@media (pointer: coarse) { input:not([type="radio"], [type="checkbox"], [type="range"]), select, textarea { font-size: max(16px, 1em) !important; } }
