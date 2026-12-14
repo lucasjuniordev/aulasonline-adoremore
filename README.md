@@ -11,7 +11,7 @@ Banco D1 `aulasonline-alunos` e gravações no R2 `aulasonline-gravacoes`.
 
 **Falta para o /admin abrir:** criar no Cloudflare Access um app para `aulasonline.adoremore.com.br/admin*` e pôr o AUD dele em `ACCESS_AUD` no `wrangler.jsonc`. Enquanto estiver vazio, o /admin dá 404 para todos.
 
-**Ainda não tem:** o cadastro e a assinatura pelo Mercado Pago (R$ 29,90 por mês ou R$ 288,00 por ano). Até lá, o formulário Avise-me grava o contato em `/api/interesse`, e a coordenação cria o acesso de alunos convidados em `/admin/alunos`.
+**Ainda não tem:** o cadastro e a assinatura pelo Mercado Pago (R$ 29,99 por mês ou R$ 251,88 por ano). Até lá, o formulário Avise-me grava o contato em `/api/interesse`, e a coordenação cria o acesso de alunos convidados em `/admin/alunos`.
 
 ## Testes
 
